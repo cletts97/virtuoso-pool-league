@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 104">
+  <defs>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#f4f7fa"/>
+      <stop offset=".48" stop-color="#aabac8"/>
+      <stop offset="1" stop-color="#61798e"/>
+    </linearGradient>
+    <linearGradient id="brass" x2="0" y2="1">
+      <stop stop-color="#ffe7a1"/>
+      <stop offset="1" stop-color="#b47b34"/>
+    </linearGradient>
+    <radialGradient id="red" cx=".32" cy=".25" r=".8">
+      <stop stop-color="#ff8b83"/>
+      <stop offset=".4" stop-color="#f13b47"/>
+      <stop offset="1" stop-color="#a91830"/>
+    </radialGradient>
+  </defs>
+  <path d="m48 3 42 24v49l-42 25L6 76V27Z" fill="#182430" stroke="#ff8c48" stroke-width="3"/>
+  <path d="m48 10 35 20v42L48 93 13 72V31Z" fill="#101923" stroke="#e7b96a" stroke-opacity=".2"/>
+
+  <!-- A side profile keeps the barrel, hammer, cylinder and grip distinct. -->
+  <g stroke="#0a111a" stroke-width="2.4" stroke-linejoin="round">
+    <path d="m29 33-6-9 4-3 11 11" fill="url(#steel)"/>
+    <path d="M54 29h30v12H54Z" fill="url(#steel)"/>
+    <path d="M78 29v-5h5v5" fill="#f4f7fa"/>
+    <path d="M57 41h23v5H55" fill="#7891a5"/>
+    <path d="M29 31h31v18l-8 5H36l-10-9Z" fill="url(#brass)"/>
+    <path d="M37 49h19c9 0 9 16-1 16H42l-7-9Z" fill="none" stroke="#e9c779" stroke-width="3.5"/>
+    <path d="M48 51q-5 6 1 9" fill="none" stroke="#e4edf3" stroke-width="2.5"/>
+    <path d="m27 45 14 7-5 9-4 17-17-6 8-18Z" fill="#995731"/>
+    <path d="m27 51 8 4-4 8-2 9-8-3 5-13Z" fill="#d18a4b" stroke-width="1.5"/>
+    <rect x="33" y="29" width="25" height="22" rx="5" fill="url(#steel)"/>
+  </g>
+  <path d="M40 34v11m10-11v11" stroke="#526a7f" stroke-width="3" stroke-linecap="round"/>
+  <path d="M61 33h19" stroke="#fff" stroke-opacity=".8" stroke-width="2"/>
+  <circle cx="26" cy="63" r="1.6" fill="#ffe0a0"/>
+
+  <!-- Six red balls echo the small triangular shootout rack. -->
+  <g fill="url(#red)" stroke="#ffb09a" stroke-width=".8">
+    <circle cx="48" cy="73" r="4.6"/>
+    <circle cx="43" cy="81.5" r="4.6"/>
+    <circle cx="53" cy="81.5" r="4.6"/>
+    <circle cx="38" cy="90" r="4.6"/>
+    <circle cx="48" cy="90" r="4.6"/>
+    <circle cx="58" cy="90" r="4.6"/>
+  </g>
+</svg>

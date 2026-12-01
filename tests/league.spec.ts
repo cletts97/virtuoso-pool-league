@@ -1085,6 +1085,7 @@ test('badge claims require opponent confirmation and administrators can grant an
   await dialog.getByRole('radio', { name: 'I won', exact: true }).check();
   await dialog.getByRole('radio', { name: 'I won 2–0', exact: true }).check();
   await dialog.locator('.achievement-picker summary').click();
+  await expect(dialog.getByRole('group', { name: 'Break Master', exact: true })).toBeVisible();
   const name = await page.evaluate(
     () =>
       (JSON.parse(localStorage.getItem('virtuoso-pool-league.v1')!) as LeagueState).players.find(
@@ -1126,7 +1127,7 @@ test('badge claims require opponent confirmation and administrators can grant an
   await dialog.getByRole('button', { name: 'Yes, revoke badge', exact: true }).click();
   await expect(row).toContainText('revoked');
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  // Exercise all six real SVG assets and the responsive profile collection.
+  // Exercise all ten collectible SVG assets and the responsive profile collection.
   await page.evaluate(async () => {
     const path = '/src/data/commands.ts';
     const { executeCommand } = await import(path);
@@ -1137,7 +1138,17 @@ test('badge claims require opponent confirmation and administrators can grant an
       'league_leader',
       'seven_ball',
       'reverse_dish',
-    ] as const)
+      'break_master',
+      'century_club',
+      'unbeaten_five',
+      'giant_killer',
+    ] as const) {
+      if (
+        s.badgeAwards?.some(
+          (a) => a.playerId === 'p01' && a.badgeKey === badgeKey && a.status === 'confirmed',
+        )
+      )
+        continue;
       s = executeCommand(s, {
         type: 'grantBadge',
         playerId: 'p01',
@@ -1146,6 +1157,7 @@ test('badge claims require opponent confirmation and administrators can grant an
           ? s.selectedSeasonId
           : undefined,
       });
+    }
     localStorage.setItem('virtuoso-pool-league.v1', JSON.stringify(s));
   });
   await page.goto('/players/p01');
@@ -1155,7 +1167,7 @@ test('badge claims require opponent confirmation and administrators can grant an
         .locator('.achievement-gallery img')
         .evaluateAll((images) => new Set(images.map((img) => img.getAttribute('src'))).size),
     )
-    .toBe(6);
+    .toBe(10);
   await expect
     .poll(() =>
       page

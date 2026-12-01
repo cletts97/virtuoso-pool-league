@@ -3,6 +3,7 @@ import type { LeagueState } from '../../src/domain/types';
 import { londonDate } from '../../src/domain/bookings';
 import { readState } from './state';
 import { shootoutPersonalBests } from './shootoutProjection';
+import { extendedBadgesAvailableSql } from './extendedBadges';
 import { publicBadgeFilter } from './badgeProjection';
 
 // Code-owned identifiers only. The outbox is deliberately absent: delivery retries
@@ -29,8 +30,13 @@ const sharedTables = [
 export async function stateFingerprint(client: PoolClient, publicOnly: boolean): Promise<string> {
   const {
     rows: [optional],
-  } = await client.query<{ casual: boolean; badges: boolean; shootout: boolean }>(
-    "SELECT to_regclass('public.casual_results') IS NOT NULL AS casual, to_regclass('public.badge_awards') IS NOT NULL AS badges, to_regclass('public.shootout_attempts') IS NOT NULL AS shootout",
+  } = await client.query<{
+    casual: boolean;
+    badges: boolean;
+    shootout: boolean;
+    extendedBadges: boolean;
+  }>(
+    `SELECT to_regclass('public.casual_results') IS NOT NULL AS casual, to_regclass('public.badge_awards') IS NOT NULL AS badges, to_regclass('public.shootout_attempts') IS NOT NULL AS shootout, ${extendedBadgesAvailableSql} AS "extendedBadges"`,
   );
   const tables = [
     ...sharedTables,
@@ -46,7 +52,7 @@ export async function stateFingerprint(client: PoolClient, publicOnly: boolean):
   const {
     rows: [row],
   } = await client.query<{ fingerprint: string }>(
-    `SELECT md5(concat_ws('|',${digests.join(',')})) AS fingerprint`,
+    `SELECT md5(concat_ws('|',${[...digests, optional.extendedBadges ? "'achievements-v2'" : "'achievements-v1'"].join(',')})) AS fingerprint`,
   );
   return row.fingerprint;
 }

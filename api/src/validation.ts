@@ -14,15 +14,19 @@ const badgeKey = z.enum([
   'seven_ball',
   'break_dish',
   'reverse_dish',
+  'break_master',
+  'century_club',
+  'unbeaten_five',
+  'giant_killer',
 ]);
 const badgeClaims = z
   .array(
     z.strictObject({
       playerId: id,
-      badgeKey: z.enum(['seven_ball', 'break_dish', 'reverse_dish']),
+      badgeKey: z.enum(['seven_ball', 'break_dish', 'reverse_dish', 'break_master']),
     }),
   )
-  .max(12)
+  .max(16)
   .optional();
 export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({

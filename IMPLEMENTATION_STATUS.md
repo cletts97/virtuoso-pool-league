@@ -1,3 +1,11 @@
+## Additional collectible achievements — 1 December 2026
+
+- Added original SVGs for Break Master, Century Club, Unbeaten Five and Giant Killer. Break Master uses the existing separate opponent/score confirmation workflow, including losing-frame recipients; four or more reds/yellows on a foul-free legal break are required. Administrators can grant/revoke the new collectible badges.
+- Added automatic, once-per-account career awards: 100 confirmed frames across league/playoff/casual records (both doubles partners receive team frames), any historical five consecutive confirmed league/playoff wins in original submission order, and a confirmed league/playoff victory over the title holder at submission time. Later losses/title changes preserve historically earned badges; app-managed corrections reconcile eligibility and preserve audit history. Administrator revocations take precedence.
+- Migration 20261201000200_extra_achievements.sql extends existing constraints and backfills career awards, including existing five-win streaks, without rewriting results. Checked its SQL against the domain calculation and repeated backfill without duplicates in a rollback-only local test. Extended controls are gated until the migration is applied.
+- Preserved public earned-summary queries, fingerprint-gated TV cache, local page rotation, 30-second polling and hidden-tab pause. Schema capability detection shares the existing query and invalidates cached capability state once; no extra polling or database round trip. Artwork remains Azure-hosted/browser-cached.
+- Validation: 247 unit tests, all 31 disposable local backend checks, six desktop/mobile badge/admin/TV-layout/polling browser checks, strict TypeScript, ESLint, whitespace checks and modern/legacy frontend plus API builds passed. Reviewed the ten-badge profile screenshot. Existing bundle-size advisories remain. Migration applied locally only; no cloud migration, real email, commit, push or deployment.
+
 ## 6 Red Shootout — 1 December 2026
 
 - Added /shootout with active-account self-submission, original stopwatch time and foul count, five-second penalties, all-time personal bests, exactly two decimal places, shared competition ranks and audited withdrawal by the player or an administrator. Summarized and linked the AEBF six-red guidance; no league/casual rules or standings changes.

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLeague } from '../app/LeagueContext';
+import { EXTENDED_BADGES } from '../domain/milestoneBadges';
 import { BADGES } from '../domain/badges';
 import type { BadgeKey, Player } from '../domain/types';
 import { Modal } from './ui';
@@ -41,7 +42,12 @@ export function AdminBadges({ player, onClose }: { player: Player; onClose(): vo
             Badge
             <select value={badgeKey} onChange={(e) => setBadgeKey(e.target.value as BadgeKey)}>
               {Object.entries(BADGES)
-                .filter(([key]) => key !== 'shootout_leader')
+                .filter(
+                  ([key]) =>
+                    key !== 'shootout_leader' &&
+                    (state.extendedBadgesEnabled !== false ||
+                      !EXTENDED_BADGES.includes(key as BadgeKey)),
+                )
                 .map(([key, d]) => (
                   <option key={key} value={key}>
                     {d.name}

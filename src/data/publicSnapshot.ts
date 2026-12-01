@@ -121,6 +121,7 @@ export function publicSnapshot(source: LeagueState, now = new Date()): LeagueSta
     shootoutEnabled: source.shootoutEnabled,
     shootoutLeaderboard,
     badgesEnabled: source.badgesEnabled,
+    extendedBadgesEnabled: source.extendedBadgesEnabled,
     publicBadges: earnedBadges(source)
       .filter((a) => !a.seasonId || seasonIds.has(a.seasonId))
       .map(publicBadgeSummary),

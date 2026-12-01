@@ -119,6 +119,7 @@ export interface LeagueState {
   badgeAwards?: BadgeAward[];
   publicBadges?: PublicBadge[];
   badgesEnabled?: boolean;
+  extendedBadgesEnabled?: boolean;
   joinRequests?: SeasonJoinRequest[];
   recentResults?: import('./recentResults').RecentResult[];
   casualResults?: CasualResult[];
@@ -148,7 +149,11 @@ export type BadgeKey =
   | 'seven_ball'
   | 'break_dish'
   | 'reverse_dish'
-  | 'shootout_leader';
+  | 'shootout_leader'
+  | 'break_master'
+  | 'century_club'
+  | 'unbeaten_five'
+  | 'giant_killer';
 export interface ShootoutAttempt {
   id: ID;
   playerId: ID;
@@ -170,7 +175,10 @@ export interface ShootoutStanding {
   createdAt: string;
   position: number;
 }
-export type PlayingBadgeKey = Extract<BadgeKey, 'seven_ball' | 'break_dish' | 'reverse_dish'>;
+export type PlayingBadgeKey = Extract<
+  BadgeKey,
+  'seven_ball' | 'break_dish' | 'reverse_dish' | 'break_master'
+>;
 export interface BadgeClaimInput {
   badgeKey: PlayingBadgeKey;
   playerId: ID;

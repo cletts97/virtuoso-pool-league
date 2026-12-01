@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useLeague } from '../app/LeagueContext';
+import { MILESTONE_BADGES } from '../domain/milestoneBadges';
 import { BADGES, PLAYING_BADGES, canReviewBadge, earnedBadges } from '../domain/badges';
 import type { BadgeClaimInput, BadgeKey, Player, PublicBadge } from '../domain/types';
 import { Section } from './ui';
@@ -9,7 +10,7 @@ export function BadgeArt({ badgeKey, small = false }: { badgeKey: BadgeKey; smal
   return (
     <img
       className={small ? 'achievement-art small' : 'achievement-art'}
-      src={`/badges/${badgeKey}.svg`}
+      src={`/badges/${badgeKey}${badgeKey === 'shootout_leader' ? '-v2' : ''}.svg`}
       alt=""
       aria-hidden="true"
       width={small ? 22 : 72}
@@ -93,7 +94,11 @@ export function PlayerAchievements({ playerId }: { playerId: string }) {
                           Current shootout leader
                         </Link>
                       ) : (
-                        <span>Season or administrator award</span>
+                        <span>
+                          {MILESTONE_BADGES.includes(item.badgeKey)
+                            ? 'Career achievement or administrator award'
+                            : 'Season or administrator award'}
+                        </span>
                       )}{' '}
                       · {new Date(item.createdAt).toLocaleDateString('en-GB')}
                     </li>
@@ -125,7 +130,9 @@ export function BadgeClaimPicker({
         Only claim achievements that happened in a frame of this match. An opposing player must
         confirm each one separately. Automatic score confirmation does not award badges.
       </p>
-      {PLAYING_BADGES.map((key) => (
+      {PLAYING_BADGES.filter(
+        (key) => key !== 'break_master' || state.extendedBadgesEnabled !== false,
+      ).map((key) => (
         <fieldset key={key} disabled={busy}>
           <legend>
             <BadgeArt badgeKey={key} small /> {BADGES[key].name}

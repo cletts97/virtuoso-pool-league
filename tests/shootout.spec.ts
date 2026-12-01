@@ -23,7 +23,7 @@ test('shootout submission, penalties, shared leader badge and withdrawal work on
   await page.getByLabel('Stopwatch time (seconds)').fill('45.71');
   await page.getByRole('dialog').getByRole('button', { name: 'Submit time', exact: true }).click();
   await expect(page.locator('.shootout-table tbody tr td:first-child')).toHaveText(['1', '1']);
-  await expect(page.locator('.shootout-table img[src="/badges/shootout_leader.svg"]')).toHaveCount(
+  await expect(page.locator('.shootout-table img[src="/badges/shootout_leader-v2.svg"]')).toHaveCount(
     2,
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

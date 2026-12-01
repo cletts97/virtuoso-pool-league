@@ -18,6 +18,7 @@ import { readState } from '../src/state';
 import { displaySnapshot } from '../../src/data/display';
 import { publicSnapshot } from '../../src/data/publicSnapshot';
 import type { PoolClient } from 'pg';
+import { milestoneBadgeTargets, MILESTONE_BADGES } from '../../src/domain/milestoneBadges';
 import { earnedBadges } from '../../src/domain/badges';
 
 describe.skipIf(process.env.RUN_DB_TESTS !== 'true')(
@@ -1865,5 +1866,146 @@ describe.skipIf(process.env.RUN_DB_TESTS !== 'true')(
         (await client.auth.signInWithPassword({ email, password: `${password}-reset` })).error,
       ).toBeNull();
     });
+    it('backfills career achievements retrospectively and persists Break Master with separate opponent approval', async () => {
+      const own: string[] = [];
+      for (let n = 0; n < 2; n++) {
+        let state = await command({
+          type: 'createSeason',
+          name: prefix + ' milestones ' + n,
+          startDate: londonDate(),
+          participantIds: profiles.slice(0, 4),
+          roundsPerWeek: 2,
+        });
+        const id = state.selectedSeasonId;
+        state = await command({ type: 'generate', seasonId: id });
+        const entry = state.participants.find(
+          (p) => p.playerIds.includes(profiles[1]) && p.kind === 'individual',
+        )!.id;
+        own.push(
+          ...state.fixtures
+            .filter((f) => f.seasonId === id && [f.homeId, f.awayId].includes(entry))
+            .map((f) => f.id),
+        );
+      }
+      let breakClaim = '';
+      for (const [i, id] of own.entries()) {
+        let state = await service.load(users[1]);
+        const f = state.fixtures.find((f) => f.id === id)!;
+        const home = state.participants.find((p) => p.id === f.homeId)!.playerIds[0];
+        const away = state.participants.find((p) => p.id === f.awayId)!.playerIds[0];
+        const opponent = home === profiles[1] ? away : home;
+        const won = i < 5;
+        const score = {
+          home: (home === profiles[1]) === won ? 2 : 0,
+          away: (home === profiles[1]) === won ? 0 : 2,
+        };
+        state = await command(
+          {
+            type: 'submit',
+            fixtureId: id,
+            score,
+            ...(!won
+              ? { badgeClaims: [{ badgeKey: 'break_master' as const, playerId: profiles[1] }] }
+              : {}),
+          },
+          users[1],
+        );
+        if (!won)
+          breakClaim = state.badgeAwards!.find(
+            (a) => a.fixtureId === id && a.badgeKey === 'break_master',
+          )!.id;
+        await command(
+          { type: 'review', fixtureId: id, approve: true, reason: '' },
+          users[profiles.indexOf(opponent)],
+        );
+        if (!won) {
+          expect(
+            earnedBadges(await service.load(users[1]), profiles[1]).some(
+              (a) => a.id === breakClaim,
+            ),
+          ).toBe(false);
+          await command(
+            { type: 'reviewBadge', id: breakClaim, approve: true },
+            users[profiles.indexOf(opponent)],
+          );
+        }
+      }
+      const saved = await service.load(users[1]);
+      expect(saved.extendedBadgesEnabled).toBe(true);
+      expect(earnedBadges(saved, profiles[1]).some((a) => a.badgeKey === 'unbeaten_five')).toBe(
+        true,
+      );
+      expect(earnedBadges(saved, profiles[1]).some((a) => a.id === breakClaim)).toBe(true);
+      const publicState = await service.publicState();
+      expect(publicState.publicBadges!.find((a) => a.id === breakClaim)).not.toHaveProperty(
+        'history',
+      );
+      // A rollback-only transaction simulates historical results predating the
+      // new badges, without erasing any retained test audit history.
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          `INSERT INTO public.casual_results(home_player_id,home_partner_id,away_player_id,away_partner_id,played_on,best_of,home_score,away_score,status,submitted_by,history)
+          SELECT $1,$2,$3,$4,current_date,7,4,0,'confirmed',$1,$5::jsonb FROM generate_series(1,25)`,
+          [
+            profiles[1],
+            profiles[2],
+            profiles[0],
+            profiles[3],
+            JSON.stringify([
+              {
+                id: crypto.randomUUID(),
+                action: 'submitted',
+                actorId: profiles[1],
+                at: new Date().toISOString(),
+              },
+              {
+                id: crypto.randomUUID(),
+                action: 'approved',
+                actorId: profiles[0],
+                at: new Date().toISOString(),
+              },
+            ]),
+          ],
+        );
+        const historic = await readState(client);
+        const expected = milestoneBadgeTargets(historic)
+          .filter((t) => profiles.slice(0, 4).includes(t.playerId))
+          .map((t) => t.playerId + '/' + t.badgeKey)
+          .sort();
+        expect(expected).toContain(profiles[1] + '/unbeaten_five');
+        expect(expected).toContain(profiles[1] + '/century_club');
+        expect(expected).toContain(profiles[2] + '/century_club');
+        await client.query(
+          "DELETE FROM public.badge_awards WHERE player_id=ANY($1::uuid[]) AND badge_key=ANY($2::text[]) AND source='automatic'",
+          [profiles.slice(0, 4), MILESTONE_BADGES],
+        );
+        const migration = readFileSync(
+          'supabase/migrations/20261201000200_extra_achievements.sql',
+          'utf8',
+        );
+        const backfill = migration.slice(
+          migration.indexOf('WITH league AS ('),
+          migration.lastIndexOf('COMMIT;'),
+        );
+        await client.query(backfill);
+        const actual = async () =>
+          (
+            await client.query(
+              "SELECT player_id,badge_key FROM public.badge_awards WHERE player_id=ANY($1::uuid[]) AND badge_key=ANY($2::text[]) AND source='automatic' AND status='confirmed'",
+              [profiles.slice(0, 4), MILESTONE_BADGES],
+            )
+          ).rows
+            .map((r) => r.player_id + '/' + r.badge_key)
+            .sort();
+        expect(await actual()).toEqual(expected);
+        await client.query(backfill);
+        expect(await actual()).toEqual(expected);
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+    }, 60000);
   },
 );

@@ -1,3 +1,4 @@
+import { EXTENDED_BADGES, MILESTONE_BADGES } from '../domain/milestoneBadges';
 import type { BadgeAward, BadgeClaimInput, BadgeKey, LeagueState } from '../domain/types';
 import {
   BADGES,
@@ -31,7 +32,7 @@ export function synchronizeBadges(state: LeagueState, now = new Date()) {
     a.source === 'automatic' &&
     a.playerId === t.playerId &&
     a.badgeKey === t.badgeKey &&
-    a.seasonId === t.seasonId;
+    (a.seasonId ?? undefined) === t.seasonId;
   for (const a of awards) {
     if (
       (a.source === 'automatic' && a.status === 'confirmed' && !targets.some((t) => same(a, t))) ||
@@ -44,12 +45,28 @@ export function synchronizeBadges(state: LeagueState, now = new Date()) {
     }
   }
   for (const target of targets) {
+    // An explicit manual career award/revocation takes precedence over automatic
+    // collection. Do not silently re-award a manually revoked milestone later.
+    if (
+      MILESTONE_BADGES.includes(target.badgeKey) &&
+      awards.some(
+        (a) =>
+          a.source === 'manual' && a.playerId === target.playerId && a.badgeKey === target.badgeKey,
+      )
+    )
+      continue;
     const old = awards.find((a) => same(a, target));
     if (old) {
       // An administrator’s explicit revocation remains in effect.
       if (old.status === 'revoked' && old.history.at(-1)?.actorId === null) {
         old.status = 'confirmed';
-        event(old, 'granted', null, 'Season award restored after a result correction.', now);
+        event(
+          old,
+          'granted',
+          null,
+          'Automatic achievement restored after a result correction.',
+          now,
+        );
       }
     } else {
       const award: BadgeAward = {
@@ -60,7 +77,7 @@ export function synchronizeBadges(state: LeagueState, now = new Date()) {
         createdAt: now.toISOString(),
         history: [],
       };
-      event(award, 'granted', null, 'Automatic season award.', now);
+      event(award, 'granted', null, 'Automatic achievement.', now);
       awards.push(award);
     }
   }
@@ -72,7 +89,7 @@ export function addBadgeClaims(
   claims: BadgeClaimInput[],
 ) {
   invariant(state.badgesEnabled !== false, 'Badges are not available yet.');
-  invariant(claims.length <= 12, 'Choose at most twelve achievements per match.');
+  invariant(claims.length <= 16, 'Choose at most sixteen achievements per match.');
   const result = badgeMatch(state, match);
   invariant(result?.status === 'pending', 'Submit the score before claiming an achievement.');
   const submissionId = [...result.history].reverse().find((h) => h.action === 'submitted')?.id;
@@ -80,6 +97,10 @@ export function addBadgeClaims(
   const awards = (state.badgeAwards ??= []);
   for (const claim of claims) {
     invariant(PLAYING_BADGES.includes(claim.badgeKey), 'Choose a playing achievement.');
+    invariant(
+      claim.badgeKey !== 'break_master' || state.extendedBadgesEnabled !== false,
+      'Apply the new achievement migration before using Break Master.',
+    );
     const home = result.homePlayerIds.includes(claim.playerId),
       away = result.awayPlayerIds.includes(claim.playerId);
     invariant(
@@ -87,7 +108,8 @@ export function addBadgeClaims(
       'Choose someone who played this match.',
     );
     invariant(
-      result.score && (home ? result.score.home : result.score.away) > 0,
+      claim.badgeKey === 'break_master' ||
+        (result.score && (home ? result.score.home : result.score.away) > 0),
       'The achievement recipient must have won a frame.',
     );
     invariant(
@@ -147,6 +169,21 @@ export function executeBadgeCommand(source: LeagueState, command: BadgeCommand) 
     );
     requireAdmin(actor);
     invariant(Object.hasOwn(BADGES, command.badgeKey), 'Unknown badge.');
+    invariant(
+      !EXTENDED_BADGES.includes(command.badgeKey) || state.extendedBadgesEnabled !== false,
+      'Apply the new achievement migration before granting this badge.',
+    );
+    invariant(
+      !MILESTONE_BADGES.includes(command.badgeKey) ||
+        (!command.seasonId &&
+          !awards.some(
+            (a) =>
+              a.playerId === command.playerId &&
+              a.badgeKey === command.badgeKey &&
+              a.status === 'confirmed',
+          )),
+      'This is a one-time achievement without a season; the player may already hold it.',
+    );
     invariant(
       state.players.some((p) => p.id === command.playerId && p.active),
       'Choose an active player.',

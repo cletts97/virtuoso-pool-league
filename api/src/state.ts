@@ -1,3 +1,4 @@
+import { extendedBadgesAvailableSql } from './extendedBadges';
 import { shootoutPersonalBests } from './shootoutProjection';
 import { shootoutStandings } from '../../src/domain/shootout';
 import { createHash } from 'node:crypto';
@@ -77,13 +78,15 @@ export async function readState(
   const announcements = await rows<LeagueState['announcements'][number]>(
     `SELECT id,season_id AS "seasonId",title,body,created_at AS "createdAt" FROM public.announcements ${publicOnly ? "WHERE season_id IN (SELECT id FROM public.seasons WHERE status<>'draft')" : ''} ORDER BY created_at DESC,id`,
   );
-  const [{ enabled: casualResultsEnabled, badgesEnabled, shootoutEnabled }] = await rows<{
-    enabled: boolean;
-    badgesEnabled: boolean;
-    shootoutEnabled: boolean;
-  }>(
-    `SELECT to_regclass('public.casual_results') IS NOT NULL AS enabled, to_regclass('public.badge_awards') IS NOT NULL AS "badgesEnabled", to_regclass('public.shootout_attempts') IS NOT NULL AS "shootoutEnabled"`,
-  );
+  const [{ enabled: casualResultsEnabled, badgesEnabled, shootoutEnabled, extendedBadgesEnabled }] =
+    await rows<{
+      enabled: boolean;
+      badgesEnabled: boolean;
+      extendedBadgesEnabled: boolean;
+      shootoutEnabled: boolean;
+    }>(
+      `SELECT to_regclass('public.casual_results') IS NOT NULL AS enabled, to_regclass('public.badge_awards') IS NOT NULL AS "badgesEnabled", to_regclass('public.shootout_attempts') IS NOT NULL AS "shootoutEnabled", ${extendedBadgesAvailableSql} AS "extendedBadgesEnabled"`,
+    );
   const casualResults = casualResultsEnabled
     ? await rows<NonNullable<LeagueState['casualResults']>[number]>(
         `SELECT id, array_remove(ARRAY[home_player_id,home_partner_id],NULL) AS "homePlayerIds",
@@ -138,6 +141,7 @@ export async function readState(
       casualResultsEnabled,
       joinRequests,
       badgesEnabled,
+      extendedBadgesEnabled,
       shootoutEnabled,
       ...shootout,
       ...(publicOnly ? { publicBadges: badgeRows } : { badgeAwards: badgeRows }),

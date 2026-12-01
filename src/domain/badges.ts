@@ -1,3 +1,4 @@
+import { MILESTONE_BADGES, milestoneBadgeTargets } from './milestoneBadges';
 import { shootoutStandings } from './shootout';
 import type { BadgeAward, BadgeKey, LeagueState, PublicBadge } from './types';
 import { validFixtureScore, winner } from './rules';
@@ -25,6 +26,30 @@ export const BADGES: Record<BadgeKey, { name: string; description: string; seaso
       'Holds the fastest six-red clearance, including foul penalties. Equal times share this badge; it moves when the lead changes.',
     season: false,
   },
+  century_club: {
+    name: 'Century Club',
+    description:
+      'Won at least 100 confirmed frames across league, playoff and casual games. Doubles team frames count for both partners.',
+    season: false,
+  },
+  unbeaten_five: {
+    name: 'Unbeaten Five',
+    description:
+      'Won five consecutive confirmed league or playoff matches, across seasons, in original submission order. A later loss does not remove this achievement.',
+    season: false,
+  },
+  giant_killer: {
+    name: 'Giant Killer',
+    description:
+      'Beat the reigning season champion in a confirmed league or playoff match. The title holder is checked when the match was originally submitted.',
+    season: false,
+  },
+  break_master: {
+    name: 'Break Master',
+    description:
+      'Potted four or more reds/yellows on a legal break without fouling. The white and black do not count. Winning the frame is not required.',
+    season: false,
+  },
   seven_ball: {
     name: 'Seven-ball finish',
     description: 'Legally won a frame with all seven of the opponent’s colours still on the table.',
@@ -43,7 +68,7 @@ export const BADGES: Record<BadgeKey, { name: string; description: string; seaso
     season: false,
   },
 };
-export const PLAYING_BADGES = ['seven_ball', 'break_dish', 'reverse_dish'] as const;
+export const PLAYING_BADGES = ['seven_ball', 'break_dish', 'reverse_dish', 'break_master'] as const;
 export function publicBadgeSummary(a: PublicBadge): PublicBadge {
   return {
     id: a.id,
@@ -128,10 +153,12 @@ export function earnedBadges(state: LeagueState, playerId?: string): PublicBadge
   return awards
     .filter(
       (a, i) =>
-        !BADGES[a.badgeKey].season ||
+        (!BADGES[a.badgeKey].season && !MILESTONE_BADGES.includes(a.badgeKey)) ||
         awards.findIndex(
           (b) =>
-            b.playerId === a.playerId && b.badgeKey === a.badgeKey && b.seasonId === a.seasonId,
+            b.playerId === a.playerId &&
+            b.badgeKey === a.badgeKey &&
+            (MILESTONE_BADGES.includes(a.badgeKey) || b.seasonId === a.seasonId),
         ) === i,
     )
     .sort(
@@ -141,7 +168,7 @@ export function earnedBadges(state: LeagueState, playerId?: string): PublicBadge
     );
 }
 export function automaticBadgeTargets(state: LeagueState) {
-  const targets: { playerId: string; badgeKey: BadgeKey; seasonId: string }[] = [];
+  const targets: { playerId: string; badgeKey: BadgeKey; seasonId?: string }[] = [];
   for (const season of state.seasons.filter((s) => s.status !== 'draft')) {
     const add = (participantId: string | undefined, badgeKey: BadgeKey) => {
       for (const playerId of state.participants.find((p) => p.id === participantId)?.playerIds ??
@@ -160,5 +187,5 @@ export function automaticBadgeTargets(state: LeagueState) {
       add(winner(final) === final.homeId ? final.awayId : final.homeId, 'runner_up');
     }
   }
-  return targets;
+  return [...targets, ...milestoneBadgeTargets(state)];
 }
