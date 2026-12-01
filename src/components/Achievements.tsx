@@ -23,15 +23,15 @@ export function BadgeStrip({ awards }: { awards: PublicBadge[] }) {
   if (!keys.length) return null;
   return (
     <span className="achievement-strip" aria-label="Achievements">
-      {keys.map((key) => (
-        <span
-          key={key}
-          title={`${BADGES[key].name} · ${awards.filter((a) => a.badgeKey === key).length}`}
-        >
-          <BadgeArt badgeKey={key} small />
-          <span className="sr-only">{BADGES[key].name}</span>
-        </span>
-      ))}
+      {keys.map((key) => {
+        const count = awards.filter((a) => a.badgeKey === key).length;
+        return (
+          <span key={key} title={`${BADGES[key].name}${count > 1 ? ` · ${count}` : ''}`}>
+            <BadgeArt badgeKey={key} small />
+            <span className="sr-only">{BADGES[key].name}</span>
+          </span>
+        );
+      })}
     </span>
   );
 }
