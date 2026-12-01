@@ -1,3 +1,4 @@
+import { shootoutStandings } from '../domain/shootout';
 import { recentResults, type RecentResult } from '../domain/recentResults';
 import type { BookingConfig, BookingSport, LeagueState, BadgeKey } from '../domain/types';
 import { earnedBadges } from '../domain/badges';
@@ -15,6 +16,10 @@ export interface DisplayBooking {
   duration: number;
 }
 export interface DisplaySnapshot {
+  shootout?: {
+    enabled: boolean;
+    rows: { playerId: string; name: string; totalCs: number; position: number }[];
+  };
   fetchedAt: string;
   config: BookingConfig;
   bookings: DisplayBooking[];
@@ -52,6 +57,15 @@ export function displaySnapshot(state: LeagueState, now = new Date()): DisplaySn
     (b) => Date.parse(bookingEnd(b)) > now.getTime(),
   );
   return {
+    shootout: {
+      enabled: state.shootoutEnabled !== false,
+      rows: shootoutStandings(state).map((r) => ({
+        playerId: r.playerId,
+        name: state.players.find((p) => p.id === r.playerId)?.name ?? 'Player',
+        totalCs: r.totalCs,
+        position: r.position,
+      })),
+    },
     fetchedAt: now.toISOString(),
     config: structuredClone(state.bookingConfig),
     bookings: bookings.map((b) => {

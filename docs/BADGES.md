@@ -1,6 +1,6 @@
 # Achievements
 
-Six badges are included, with original SVG artwork in `public/badges/`:
+Seven badge designs are included, with original SVG artwork in `public/badges/`:
 
 | Badge             | Requirement                                                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -10,6 +10,9 @@ Six badges are included, with original SVG artwork in `public/badges/`:
 | Seven-ball finish | Legally win a frame with all seven opponent colours still on the table.                                                    |
 | Break and dish    | Legally break and clear your colours and the black in that opening visit, without the opponent taking a shot.              |
 | Reverse dish      | Following the opponent's legal dry break, clear all seven of your colours and the black in your first uninterrupted visit. |
+| 6 Red leader      | Currently holds the fastest adjusted six-red clearance. Equal times share the badge; it moves when the lead changes.       |
+
+The shootout badge is calculated from personal bests, not stored as a permanent award. It cannot be manually granted or revoked; an invalid attempt can instead be withdrawn with an audit reason. See [SHOOTOUT.md](SHOOTOUT.md) for its migration and TV cache behavior.
 
 Season awards are automatic and backfilled for existing seasons by the migration. An ended test season without a confirmed final does not invent a champion or runner-up. A corrected final updates the automatic awards while retaining prior award/revocation history. An administrator's explicit revocation remains effective across later synchronizations.
 

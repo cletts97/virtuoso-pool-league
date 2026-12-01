@@ -141,6 +141,10 @@ export function executeBadgeCommand(source: LeagueState, command: BadgeCommand) 
   invariant(state.badgesEnabled !== false, 'Badges are not available yet.');
   const awards = (state.badgeAwards ??= []);
   if (command.type === 'grantBadge') {
+    invariant(
+      command.badgeKey !== 'shootout_leader',
+      'The shootout leader badge follows the leaderboard automatically.',
+    );
     requireAdmin(actor);
     invariant(Object.hasOwn(BADGES, command.badgeKey), 'Unknown badge.');
     invariant(

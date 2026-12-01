@@ -1,3 +1,4 @@
+import { shootoutStandings } from './shootout';
 import type { BadgeAward, BadgeKey, LeagueState, PublicBadge } from './types';
 import { validFixtureScore, winner } from './rules';
 import { validCasualScore } from './casual';
@@ -17,6 +18,12 @@ export const BADGES: Record<BadgeKey, { name: string; description: string; seaso
     name: 'League leader',
     description: 'Finished first in the regular season and qualified as the top seed.',
     season: true,
+  },
+  shootout_leader: {
+    name: '6 Red leader',
+    description:
+      'Holds the fastest six-red clearance, including foul penalties. Equal times share this badge; it moves when the lead changes.',
+    season: false,
   },
   seven_ball: {
     name: 'Seven-ball finish',
@@ -96,7 +103,7 @@ export function canReviewBadge(
 }
 /** Only earned, still-valid awards can be displayed publicly. */
 export function earnedBadges(state: LeagueState, playerId?: string): PublicBadge[] {
-  const awards = state.publicBadges
+  const stored = state.publicBadges
     ? state.publicBadges.filter((a) => !playerId || a.playerId === playerId)
     : (state.badgeAwards ?? []).filter(
         (a) =>
@@ -105,6 +112,17 @@ export function earnedBadges(state: LeagueState, playerId?: string): PublicBadge
           (a.source !== 'claim' ||
             (currentBadgeClaim(state, a) && badgeMatch(state, a)?.status === 'confirmed')),
       );
+  const awards: PublicBadge[] = stored.filter((a) => a.badgeKey !== 'shootout_leader');
+  if (state.shootoutEnabled !== false)
+    for (const r of shootoutStandings(state).filter(
+      (r) => r.position === 1 && (!playerId || r.playerId === playerId),
+    ))
+      awards.push({
+        id: 'shootout-leader/' + r.playerId,
+        playerId: r.playerId,
+        badgeKey: 'shootout_leader',
+        createdAt: r.createdAt,
+      });
   // One season award per person/type/season even when granted manually as well.
   const order = Object.keys(BADGES);
   return awards

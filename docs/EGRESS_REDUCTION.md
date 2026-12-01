@@ -38,3 +38,7 @@ The 5 GB limit is a project-wide operating target, not a guaranteed cap. Frequen
 5. If traffic remains high, check actual `/api/display`, `/api/public-state` and `/api/state` request counts, unexpected public callers, frequent worker restarts, other projects in the organization and write/automation activity. API responses can be small while Supabase-to-Azure traffic is larger; measure at the database boundary.
 
 Implementation: `api/src/stateCache.ts`, `api/src/state.ts`, `api/src/service.ts`, `api/src/avatars.ts`, `src/app/LeagueProvider.tsx` and `src/pages/Display.tsx`. No migration or historical data deletion is involved. Rolling back these application files restores the previous behavior without a schema rollback.
+
+## Six-red shootout extension
+
+The shootout uses the same TV request and fingerprint-gated cache. Its public SQL and fingerprint share a personal-best projection (one row per player); slower attempts and private audit edits do not invalidate public reads. Leader badges are derived from that projection, and the SVG is served from Azure. There is no additional polling or subscription. See [SHOOTOUT.md](SHOOTOUT.md).

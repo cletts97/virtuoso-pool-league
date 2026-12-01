@@ -1,3 +1,5 @@
+import { shootoutPersonalBests } from './shootoutProjection';
+import { shootoutStandings } from '../../src/domain/shootout';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { LeagueState } from '../../src/domain/types';
@@ -75,11 +77,12 @@ export async function readState(
   const announcements = await rows<LeagueState['announcements'][number]>(
     `SELECT id,season_id AS "seasonId",title,body,created_at AS "createdAt" FROM public.announcements ${publicOnly ? "WHERE season_id IN (SELECT id FROM public.seasons WHERE status<>'draft')" : ''} ORDER BY created_at DESC,id`,
   );
-  const [{ enabled: casualResultsEnabled, badgesEnabled }] = await rows<{
+  const [{ enabled: casualResultsEnabled, badgesEnabled, shootoutEnabled }] = await rows<{
     enabled: boolean;
     badgesEnabled: boolean;
+    shootoutEnabled: boolean;
   }>(
-    `SELECT to_regclass('public.casual_results') IS NOT NULL AS enabled, to_regclass('public.badge_awards') IS NOT NULL AS "badgesEnabled"`,
+    `SELECT to_regclass('public.casual_results') IS NOT NULL AS enabled, to_regclass('public.badge_awards') IS NOT NULL AS "badgesEnabled", to_regclass('public.shootout_attempts') IS NOT NULL AS "shootoutEnabled"`,
   );
   const casualResults = casualResultsEnabled
     ? await rows<NonNullable<LeagueState['casualResults']>[number]>(
@@ -105,6 +108,19 @@ export async function readState(
     ORDER BY a.created_at,a.id`,
       )
     : [];
+  const shootout = shootoutEnabled
+    ? publicOnly
+      ? {
+          shootoutLeaderboard: await rows<NonNullable<LeagueState['shootoutLeaderboard']>[number]>(
+            `SELECT id AS "attemptId",player_id AS "playerId",elapsed_cs AS "elapsedCs",fouls,total_cs AS "totalCs",played_on::text AS "playedOn",created_at AS "createdAt",rank() OVER (ORDER BY total_cs)::integer AS position FROM (${shootoutPersonalBests}) best ORDER BY total_cs,created_at,player_id`,
+          ),
+        }
+      : {
+          shootoutAttempts: await rows<NonNullable<LeagueState['shootoutAttempts']>[number]>(
+            'SELECT id,player_id AS "playerId",elapsed_cs AS "elapsedCs",fouls,played_on::text AS "playedOn",created_at AS "createdAt",status,history FROM public.shootout_attempts ORDER BY created_at DESC,id',
+          ),
+        }
+    : {};
   // JSON serialization also normalizes pg timestamptz Date objects to the frontend's ISO contract.
   const state: LeagueState = JSON.parse(
     JSON.stringify({
@@ -122,6 +138,8 @@ export async function readState(
       casualResultsEnabled,
       joinRequests,
       badgesEnabled,
+      shootoutEnabled,
+      ...shootout,
       ...(publicOnly ? { publicBadges: badgeRows } : { badgeAwards: badgeRows }),
       currentUserId: actorId,
       selectedSeasonId: seasons[0]?.id ?? '',
@@ -137,6 +155,10 @@ export function privateSnapshot(state: LeagueState): LeagueState {
   const actor = state.players.find((p) => p.id === state.currentUserId)!;
   return {
     ...state,
+    shootoutLeaderboard: shootoutStandings(state),
+    shootoutAttempts: (state.shootoutAttempts ?? []).filter(
+      (a) => actor.role === 'admin' || a.playerId === actor.id,
+    ),
     publicBadges: earnedBadges(state).map(publicBadgeSummary),
     badgeAwards: (state.badgeAwards ?? []).filter(
       (a) =>

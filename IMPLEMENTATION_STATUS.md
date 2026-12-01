@@ -1,3 +1,11 @@
+## 6 Red Shootout — 1 December 2026
+
+- Added /shootout with active-account self-submission, original stopwatch time and foul count, five-second penalties, all-time personal bests, exactly two decimal places, shared competition ranks and audited withdrawal by the player or an administrator. Summarized and linked the AEBF six-red guidance; no league/casual rules or standings changes.
+- Added an original revolver-themed SVG badge, derived from current fastest times and shared by exact ties. It moves automatically and is excluded from manual grants. Public profiles and TV use earned summaries only; full attempt history remains private to the player/admin.
+- Consolidated current reservation and the next booking into one TV tile, added a locally paged shootout leaderboard, and retained standings/results/fixtures/QR/rules. Preserved existing 30-second polling, hidden-tab pause and database fingerprint cache. Public SQL and fingerprints share an indexed personal-best projection; slower submissions do not invalidate that cache or add polling.
+- Added server-only migration 20261201000100_six_red_shootout.sql, applied only to disposable local Supabase for validation. Rollout instructions are in docs/SHOOTOUT.md; no new dependencies, secrets, Cron jobs or paid services.
+- Validation: strict TypeScript, ESLint, 240 unit tests and all 30 local backend integration checks passed. Desktop/mobile shootout submission, ties, withdrawal and TV rotation/layout checks passed, along with booking/rules regression checks across focused runs. Reviewed mobile and TV screenshots; checked older-TV font/flex-gap fallback, 1080p/900p/720p/700px layouts and eighteen-player standings. Production modern/legacy frontend and API builds passed with existing bundle-size advisories. Physical webOS hardware was not available. No real emails, cloud migration, commit, push or deployment.
+
 # Implementation status — Virtuoso Pool League
 
 ## Achievements — 18 November 2026

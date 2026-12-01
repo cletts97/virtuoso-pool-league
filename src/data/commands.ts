@@ -25,6 +25,7 @@ import { canAddSeasonPlayer, canJoinSeasonDirectly } from '../domain/seasonManag
 import { planAdditionalFixtures } from '../domain/lateEntry';
 import { executeRebalancedEnrollment } from './rebalancedEnrollmentCommand';
 import { addBadgeClaims, executeBadgeCommand, synchronizeBadges } from './badgeCommands';
+import { executeShootoutCommand } from './shootoutCommands';
 
 const id = () => crypto.randomUUID();
 const text = (value: string, label: string, max = 300) => {
@@ -220,6 +221,8 @@ export function executeCommand(
   command: LeagueCommand,
   notifications: NotificationService = inAppNotifications,
 ): LeagueState {
+  if (command.type === 'submitShootout' || command.type === 'voidShootout')
+    return executeShootoutCommand(source, command);
   const next =
     command.type === 'grantBadge' ||
     command.type === 'reviewBadge' ||
@@ -239,7 +242,10 @@ export function executeCommand(
 
 function executeBaseCommand(
   source: LeagueState,
-  command: Exclude<LeagueCommand, { type: 'grantBadge' | 'reviewBadge' | 'revokeBadge' }>,
+  command: Exclude<
+    LeagueCommand,
+    { type: 'grantBadge' | 'reviewBadge' | 'revokeBadge' | 'submitShootout' | 'voidShootout' }
+  >,
   notifications: NotificationService = inAppNotifications,
 ): LeagueState {
   if (command.type === 'acceptJoinRequestsAndRebalance')

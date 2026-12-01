@@ -40,11 +40,13 @@ export function AdminBadges({ player, onClose }: { player: Player; onClose(): vo
           <label>
             Badge
             <select value={badgeKey} onChange={(e) => setBadgeKey(e.target.value as BadgeKey)}>
-              {Object.entries(BADGES).map(([key, d]) => (
-                <option key={key} value={key}>
-                  {d.name}
-                </option>
-              ))}
+              {Object.entries(BADGES)
+                .filter(([key]) => key !== 'shootout_leader')
+                .map(([key, d]) => (
+                  <option key={key} value={key}>
+                    {d.name}
+                  </option>
+                ))}
             </select>
           </label>
           <div className="achievement-preview">

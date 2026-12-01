@@ -113,6 +113,9 @@ export interface SeasonJoinRequest {
   reviewedBy?: ID;
 }
 export interface LeagueState {
+  shootoutAttempts?: ShootoutAttempt[];
+  shootoutLeaderboard?: ShootoutStanding[];
+  shootoutEnabled?: boolean;
   badgeAwards?: BadgeAward[];
   publicBadges?: PublicBadge[];
   badgesEnabled?: boolean;
@@ -139,7 +142,34 @@ export interface LeagueState {
   theme: 'dark' | 'light';
 }
 export type BadgeKey =
-  'season_champion' | 'runner_up' | 'league_leader' | 'seven_ball' | 'break_dish' | 'reverse_dish';
+  | 'season_champion'
+  | 'runner_up'
+  | 'league_leader'
+  | 'seven_ball'
+  | 'break_dish'
+  | 'reverse_dish'
+  | 'shootout_leader';
+export interface ShootoutAttempt {
+  id: ID;
+  playerId: ID;
+  /** Integer hundredths of a second; never rank rounded floating-point times. */
+  elapsedCs: number;
+  fouls: number;
+  playedOn: string;
+  createdAt: string;
+  status: 'recorded' | 'void';
+  history: { action: 'submitted' | 'void'; actorId: ID; at: string; reason?: string }[];
+}
+export interface ShootoutStanding {
+  attemptId: ID;
+  playerId: ID;
+  elapsedCs: number;
+  fouls: number;
+  totalCs: number;
+  playedOn: string;
+  createdAt: string;
+  position: number;
+}
 export type PlayingBadgeKey = Extract<BadgeKey, 'seven_ball' | 'break_dish' | 'reverse_dish'>;
 export interface BadgeClaimInput {
   badgeKey: PlayingBadgeKey;

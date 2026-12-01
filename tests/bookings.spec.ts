@@ -28,8 +28,9 @@ test('table tennis bookings persist and show the activity in the TV queue and cu
     'table_tennis',
   );
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.clock.setSystemTime(new Date('2026-10-20T09:35:00Z'));
   await page.goto('/display');
-  await expect(page.locator('.tv-queue')).toContainText('Table tennis');
+  await expect(page.locator('.tv-next')).toContainText('Table tennis');
   await page.clock.setSystemTime(new Date('2026-10-20T10:05:00Z'));
   await page.clock.runFor(31_000);
   await expect(page.locator('.tv-game-type')).toHaveText('Table tennis · Casual game');
@@ -167,11 +168,11 @@ test('TV is read-only, shows the current booking, advances time and refreshes ac
   await editor.getByRole('button', { name: 'Reserve the table', exact: true }).click();
   await editor.getByLabel('Available start time').selectOption({ label: '11:00' });
   await editor.getByRole('button', { name: 'Confirm reservation' }).click();
-  await expect(page.locator('.tv-queue')).toContainText('11:00');
+  await expect(page.locator('.tv-next')).toContainText('11:00');
   await editor.close();
   await page.clock.runFor(30 * 60 * 1000);
   await expect(page.getByRole('heading', { name: 'The table is free.' })).toBeVisible();
-  await expect(page.locator('.tv-current')).toContainText('Next reservation at 11:00');
+  await expect(page.locator('.tv-current')).toContainText('11:00');
 });
 
 test('TV refresh survives stale data, recovers, and changes the day without interaction', async ({
@@ -189,7 +190,7 @@ test('TV refresh survives stale data, recovers, and changes the day without inte
   await page.clock.setSystemTime(new Date('2026-10-21T08:00:00Z'));
   await page.clock.runFor(31_000);
   await expect(page.locator('.tv-clock')).toContainText('Wed 21 Oct');
-  await expect(page.locator('.tv-queue')).toContainText('No more bookings today.');
+  await expect(page.locator('.tv-next')).toContainText('No more bookings today.');
 });
 
 test('booking calendar and TV fit phone, laptop and 16:9 screens', async ({ page }, info) => {
@@ -228,7 +229,7 @@ test('booking calendar and TV fit phone, laptop and 16:9 screens', async ({ page
           document.documentElement.scrollHeight <= innerHeight,
       ),
     ).toBe(true);
-    for (const selector of ['.tv-standings', '.tv-queue', '.tv-results', '.tv-qr']) {
+    for (const selector of ['.tv-standings', '.tv-next', '.tv-results', '.tv-qr']) {
       expect(
         await page.locator(selector).evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
         `${selector} fits its TV card`,

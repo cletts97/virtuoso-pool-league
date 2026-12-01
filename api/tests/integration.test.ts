@@ -75,6 +75,88 @@ describe.skipIf(process.env.RUN_DB_TESTS !== 'true')(
       }
       await pool.query("UPDATE public.profiles SET role='admin' WHERE id=$1", [profiles[0]]);
     }, 60000);
+    it('persists shootout personal bests, shares the leader badge and caches only public bests', async () => {
+      const first = crypto.randomUUID(),
+        slow = crypto.randomUUID(),
+        tied = crypto.randomUUID();
+      const key = async () => {
+        const c = await pool.connect();
+        try {
+          return await stateFingerprint(c, true);
+        } finally {
+          c.release();
+        }
+      };
+      let state = await command(
+        { type: 'submitShootout', id: first, elapsedCs: 4071, fouls: 1, playedOn: londonDate() },
+        users[1],
+      );
+      expect(state.shootoutAttempts!.find((a) => a.id === first)!.playerId).toBe(profiles[1]);
+      const firstKey = await key();
+      await service.publicState();
+      await command(
+        { type: 'submitShootout', id: slow, elapsedCs: 5000, fouls: 0, playedOn: londonDate() },
+        users[1],
+      );
+      expect(await key()).toBe(firstKey);
+      await command(
+        { type: 'submitShootout', id: tied, elapsedCs: 4571, fouls: 0, playedOn: londonDate() },
+        users[2],
+      );
+      expect(await key()).not.toBe(firstKey);
+      const published = await service.publicState();
+      expect(published.shootoutAttempts).toBeUndefined();
+      expect(
+        published
+          .shootoutLeaderboard!.filter((r) => [profiles[1], profiles[2]].includes(r.playerId))
+          .map((r) => r.position),
+      ).toEqual([1, 1]);
+      expect(
+        earnedBadges(published)
+          .filter((a) => a.badgeKey === 'shootout_leader')
+          .map((a) => a.playerId)
+          .sort(),
+      ).toEqual([profiles[1], profiles[2]].sort());
+      const unrelated = await service.load(users[3]);
+      expect(unrelated.shootoutAttempts).toEqual([]);
+      expect(
+        unrelated.shootoutLeaderboard!.filter((r) =>
+          [profiles[1], profiles[2]].includes(r.playerId),
+        ),
+      ).toHaveLength(2);
+      await expect(
+        command(
+          { type: 'voidShootout', id: first, reason: 'Cannot remove another player' },
+          users[2],
+        ),
+      ).rejects.toThrow('Only');
+      await command(
+        { type: 'voidShootout', id: first, reason: 'PRIVATE_STOPWATCH_ERROR' },
+        users[1],
+      );
+      state = await service.load(users[0]);
+      expect(state.shootoutAttempts!.find((a) => a.id === first)!.history.at(-1)?.reason).toBe(
+        'PRIVATE_STOPWATCH_ERROR',
+      );
+      expect(state.shootoutLeaderboard!.find((r) => r.playerId === profiles[1])!.totalCs).toBe(
+        5000,
+      );
+      expect(
+        earnedBadges(await service.publicState())
+          .filter((a) => a.badgeKey === 'shootout_leader')
+          .map((a) => a.playerId),
+      ).toEqual([profiles[2]]);
+      expect(JSON.stringify(await service.display())).not.toContain('PRIVATE_STOPWATCH_ERROR');
+      const privileges = (
+        await pool.query(
+          "SELECT has_table_privilege('anon','public.shootout_attempts','SELECT') AS anonymous, has_table_privilege('authenticated','public.shootout_attempts','INSERT') AS member, has_table_privilege('service_role','public.shootout_attempts','INSERT') AS server",
+        )
+      ).rows[0];
+      expect(privileges).toEqual({ anonymous: false, member: false, server: true });
+      // Preserve local audit rows but release the global leaderboard for repeated test runs.
+      await command({ type: 'voidShootout', id: slow, reason: 'Local test cleanup' });
+      await command({ type: 'voidShootout', id: tied, reason: 'Local test cleanup' });
+    });
     it('persists badge achievements, enforces review permissions and invalidates the public cache', async () => {
       let state = await command({
         type: 'createSeason',

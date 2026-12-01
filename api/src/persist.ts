@@ -61,6 +61,24 @@ export async function persistChanges(
         reviewed_by: r.reviewedBy,
       });
   }
+  for (const a of next.shootoutAttempts ?? []) {
+    if (
+      changed(
+        a,
+        before.shootoutAttempts?.find((old) => old.id === a.id),
+      )
+    )
+      await upsert('shootout_attempts', {
+        id: a.id,
+        player_id: a.playerId,
+        elapsed_cs: a.elapsedCs,
+        fouls: a.fouls,
+        played_on: a.playedOn,
+        created_at: a.createdAt,
+        status: a.status,
+        history: JSON.stringify(a.history),
+      });
+  }
   for (const r of next.casualResults ?? []) {
     if (
       !changed(

@@ -46,7 +46,7 @@ export function PlayerAchievements({ playerId }: { playerId: string }) {
   return (
     <Section
       title="Achievements"
-      subtitle="Season awards and opponent-confirmed playing achievements."
+      subtitle="Season awards, playing achievements and current shootout leaders."
     >
       {!awards.length ? (
         <p className="panel-footnote">No badges earned yet.</p>
@@ -87,6 +87,10 @@ export function PlayerAchievements({ playerId }: { playerId: string }) {
                           }
                         >
                           View match
+                        </Link>
+                      ) : item.badgeKey === 'shootout_leader' ? (
+                        <Link className="text-link" to="/shootout">
+                          Current shootout leader
                         </Link>
                       ) : (
                         <span>Season or administrator award</span>

@@ -165,6 +165,8 @@ export class LeagueService {
       );
       let next: LeagueState;
       const playerActions = [
+        'submitShootout',
+        'voidShootout',
         'reviewBadge',
         'submitCasual',
         'reviewCasual',

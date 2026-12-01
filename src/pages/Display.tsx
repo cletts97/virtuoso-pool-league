@@ -1,7 +1,7 @@
 import { resultLabel, resultStatus } from '../domain/recentResults';
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { BookOpen, Clock3, Trophy } from 'lucide-react';
+import { BookOpen, Clock3, Trophy, Timer } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useClock } from '../app/useClock';
 import { liveMode } from '../auth/client';
@@ -11,6 +11,7 @@ import { bookingDayLabel, bookingLabel, londonDate, londonTime } from '../domain
 import { weekLabel } from '../domain/rules';
 import { RuleReminders } from '../components/RuleReminders';
 import { BadgeArt } from '../components/Achievements';
+import { shootoutTime } from '../domain/shootout';
 import { BADGES } from '../domain/badges';
 
 const bookingUrl = new URL(
@@ -66,14 +67,10 @@ export function Display() {
     ) ?? [];
   const current = bookings.find((b) => Date.parse(b.startAt) <= now.getTime());
   const upcoming = bookings.filter((b) => Date.parse(b.startAt) > now.getTime());
-  // Page long queues automatically; no reservation is hidden indefinitely.
-  // Long names need more lines. Rotate fewer reservations instead of clipping their text.
-  const queueSize =
-    compact || upcoming.some((b) => b.owner.length + b.participants.join(' · ').length > 80)
-      ? 2
-      : 3;
-  const pageCount = Math.max(1, Math.ceil(upcoming.length / queueSize));
-  const queuePage = Math.floor(now.getTime() / 15000) % pageCount;
+  const nextBooking = upcoming[0];
+  const shootoutSize = compact || data?.shootout?.rows.some((r) => r.name.length > 28) ? 3 : 5;
+  const shootoutPages = Math.max(1, Math.ceil((data?.shootout?.rows.length ?? 0) / shootoutSize));
+  const shootoutPage = Math.floor(now.getTime() / 15000) % shootoutPages;
   const resultSize = data?.results.some((r) => r.home.length + r.away.length > 80) ? 1 : 2;
   const resultPages = Math.max(1, Math.ceil((data?.results.length ?? 0) / resultSize));
   const resultPage = Math.floor(now.getTime() / 15000) % resultPages;
@@ -163,17 +160,32 @@ export function Display() {
                 </div>
               </>
             ) : (
-              <>
-                <p>
-                  {upcoming[0]
-                    ? `Next reservation at ${londonTime(upcoming[0].startAt)}`
-                    : 'No more reservations today.'}
-                </p>
-                <div className="tv-free-ball" aria-hidden="true">
-                  8
-                </div>
-              </>
+              <p className="tv-free-message">
+                {open ? 'Scan the code to book a time.' : 'Bookings resume during office hours.'}
+              </p>
             )}
+            <section className="tv-next" aria-label="Upcoming table bookings">
+              <h2>
+                <Clock3 size={16} />
+                Next on the table
+              </h2>
+              {nextBooking ? (
+                <div className="tv-booking-row">
+                  <strong>{londonTime(nextBooking.startAt)}</strong>
+                  <div>
+                    <h3>{nextBooking.owner}</h3>
+                    <p>
+                      {bookingLabel(nextBooking)} · {nextBooking.duration} min
+                    </p>
+                    {!!nextBooking.participants.length && (
+                      <small>{nextBooking.participants.join(' · ')}</small>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="tv-empty">No more bookings today.</p>
+              )}
+            </section>
             <div className="tv-current-foot">
               {config
                 ? `Office hours ${config.opensAt}–${config.closesAt}`
@@ -181,34 +193,54 @@ export function Display() {
               <span>Shared office pool table</span>
             </div>
           </section>
-          <section className="tv-queue" aria-label="Upcoming table bookings">
-            <div className="tv-section-title">
-              <h2>
-                <Clock3 size={22} />
-                Next on the table
-              </h2>
-              <span>Today{pageCount > 1 ? ` · ${queuePage + 1}/${pageCount}` : ''}</span>
-            </div>
-            {upcoming.slice(queuePage * queueSize, queuePage * queueSize + queueSize).map((b) => (
-              <div className="tv-booking-row" key={b.id}>
-                <strong>{londonTime(b.startAt)}</strong>
-                <div>
-                  <h3>{b.owner}</h3>
-                  <p>
-                    {bookingLabel(b)} · {b.duration} min
-                  </p>
-                  {!!b.participants.length && <small>{b.participants.join(' · ')}</small>}
-                </div>
-              </div>
-            ))}
-            {!upcoming.length && (
-              <p className="tv-empty">
-                No more bookings today.
-                <br />
-                Scan the code to book the table.
-              </p>
-            )}
-          </section>
+        </section>
+        <section className="tv-panel tv-shootout" aria-label="6 Red Shootout leaderboard">
+          <div className="tv-section-title">
+            <h2>
+              <Timer size={22} />6 Red Shootout
+            </h2>
+            <span>
+              Fastest personal bests
+              {shootoutPages > 1 ? ` · ${shootoutPage + 1}/${shootoutPages}` : ''}
+            </span>
+          </div>
+          {data?.shootout?.rows.length ? (
+            <table>
+              <caption className="sr-only">6 Red Shootout leaderboard</caption>
+              <thead>
+                <tr>
+                  <th>Pos</th>
+                  <th>Player</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.shootout.rows
+                  .slice(shootoutPage * shootoutSize, (shootoutPage + 1) * shootoutSize)
+                  .map((r) => (
+                    <tr key={r.playerId}>
+                      <td>{r.position}</td>
+                      <td>
+                        <div className="tv-player-with-badges">
+                          <span className="tv-player-name">{r.name}</span>
+                          {r.position === 1 && <BadgeArt badgeKey="shootout_leader" small />}
+                        </div>
+                      </td>
+                      <td>{shootoutTime(r.totalCs)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="tv-empty">
+              {data?.shootout?.enabled === false
+                ? 'Shootout is not available yet.'
+                : 'No times recorded yet.'}
+            </p>
+          )}
+          <Link className="tv-shootout-link" to="/shootout">
+            Clear six reds · Record your time in the app
+          </Link>
         </section>
         <section
           className={`tv-panel tv-standings${standingSize === 18 && (data?.standings.length ?? 0) > 14 ? ' tv-standings-dense' : ''}`}

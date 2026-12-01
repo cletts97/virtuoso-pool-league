@@ -8,7 +8,9 @@ vi.mock('../src/state', () => ({ readState: vi.fn() }));
 const fixture = () => {
   let key = 'version-one';
   const query = vi.fn(async (sql: string) => ({
-    rows: sql.includes('to_regclass') ? [{ casual: true, badges: true }] : [{ fingerprint: key }],
+    rows: sql.includes('to_regclass')
+      ? [{ casual: true, badges: true, shootout: true }]
+      : [{ fingerprint: key }],
   }));
   return {
     client: { query } as unknown as PoolClient,
@@ -82,6 +84,7 @@ describe('bounded server snapshot cache', () => {
       'result_events',
       'casual_results',
       'badge_awards',
+      'shootout_attempts',
     ])
       expect(publicSql).toContain(`public.${table}`);
     for (const table of [
@@ -95,6 +98,8 @@ describe('bounded server snapshot cache', () => {
     expect(query.mock.calls[3][0]).toContain('public.notifications');
     expect(publicSql).toContain("WHERE t.status='confirmed'");
     expect(publicSql).not.toContain('t.history');
+    expect(publicSql).toContain('SELECT DISTINCT ON (player_id)');
+    expect(publicSql).toContain("WHERE status='recorded'");
   });
   it('supports installations without the optional casual-results table', async () => {
     const { client, query } = fixture();

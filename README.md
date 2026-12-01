@@ -140,6 +140,8 @@ Mock browser persistence retains the key `virtuoso-pool-league.v1` for compatibi
 
 ## Backend and deployment
 
+**6 Red Shootout** adds an all-time personal-best leaderboard and a shared, moving leader badge. See [SHOOTOUT.md](docs/SHOOTOUT.md) for rules, submission/withdrawal behavior, the required migration and TV cache details.
+
 The website is also installable on supported phones and desktop browsers. See [PWA.md](docs/PWA.md) for install locations, iPhone instructions, cache/privacy decisions, updates and focused production checks.
 
 The API implements identity/profile mapping, shared league data, fixtures/results, approvals/disputes/corrections, seasons/playoffs, administration, reservations, notifications and a sanitized display endpoint. Short writes are serialized and revision-checked; PostgreSQL independently enforces structural invariants and booking collisions. Clients poll shared data every 30 seconds and update immediately after their own writes.

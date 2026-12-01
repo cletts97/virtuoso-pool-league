@@ -185,6 +185,16 @@ Display standings using the following columns:
 - Administrators can grant and revoke badges through player management, including a season for season awards, optional grant reason and mandatory revocation reason/Yes–No confirmation. Preserve actor/time/reason history. Explicit admin revocations must not be silently re-awarded by automatic synchronization.
 - Show the full collection and season labels on profiles, with compact icons on player cards, standings and TV. Give season awards priority. TV shows at most three distinct badge types per row without increasing row height. Retain the existing database fingerprint/cache optimizations: public reads contain earned summaries only, with no pending claims or review history; badges add no polling. Host and cache all SVGs in Azure, not Supabase. See `docs/BADGES.md` for rollout and behavior.
 
+## 6 Red Shootout
+
+- Provide /shootout for an all-time six-red timed-clearance leaderboard, independent of league membership and season selection. Any active signed-in user can submit their own completed clearance, stopwatch time, foul count and non-future date. Times are self-recorded and appear immediately.
+- Store integer hundredths of a second; display exactly two decimal places. Add five seconds per foul, including fouls after potting the final red. Rank one personal best per player, fastest adjusted time first. Exact ties share competition rank (1, 1, 3) and the current leader badge.
+- Explain the linked AEBF six-red guidance: six-ball rack placement, start on the break strike, stop as the final red leaves the playing surface, legal shots and five-second foul penalties, and stationary cue/intended red while other reds may move. Distinguish our all-time leaderboard from official head-to-head play.
+- Add an original revolver-themed SVG 6 Red leader badge. Derive it from current best times, share it among tied leaders, and move it when the lead changes. It is not a permanent award or a manually grantable badge. Show it on profiles, standings and TV with existing badge priorities.
+- Players can withdraw their own attempts; administrators can withdraw any invalid attempt. Require a reason and explicit confirmation; preserve time and audit history. Recalculate personal bests and badge holders. Corrections are new submissions. Keep full history private to the player and administrators; anonymous views expose only personal best summaries.
+- TV displays a compact shootout leaderboard in one tile. Consolidate current availability/reservation/countdown and the next reservation into one adjacent tile. Preserve tall league standings, results, fixtures, booking QR and rules. Rotate longer shootout lists locally.
+- Preserve existing database fingerprint/cache, 30-second refresh and hidden-tab pause. No extra shootout polling or requests. Public queries and public cache fingerprints use only indexed personal bests; slower attempts and irrelevant audit changes do not invalidate the public snapshot. Host the SVG in Azure alongside other static badges. See docs/SHOOTOUT.md.
+
 ## Email Notifications
 
 The application should eventually support:

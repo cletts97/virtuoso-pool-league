@@ -3,6 +3,7 @@ import { InstallApp } from '../pwa/InstallApp';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
+  Timer,
   LayoutDashboard,
   Trophy,
   CalendarDays,
@@ -31,6 +32,7 @@ const links = [
   { to: '/playoffs', label: 'Playoffs', icon: GitBranch },
   { to: '/bookings', label: 'Table bookings', icon: CalendarClock },
   { to: '/casual', label: 'Casual games', icon: Users },
+  { to: '/shootout', label: '6 Red Shootout', icon: Timer },
   { to: '/rules', label: 'Rules', icon: BookOpen },
 ];
 export function Layout() {

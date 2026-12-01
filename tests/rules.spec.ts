@@ -82,7 +82,9 @@ test('TV font and spacing fallbacks work without theme variables or flex gap', a
       'Arial',
     );
     expect(
-      await page.locator('caption').evaluate((el) => el.getBoundingClientRect().width),
+      await page
+        .locator('.tv-standings caption')
+        .evaluate((el) => el.getBoundingClientRect().width),
     ).toBeLessThanOrEqual(1);
     expect(
       await page.locator('.tv-current .eyebrow').evaluate((el) => {
@@ -147,7 +149,7 @@ test('short desktop viewports contain the TV QR tile and administrator sidebar f
     await page.goto('/display');
     await expect(page.locator('.tv-qr svg')).toBeVisible();
     await expect(page.locator('.tv-table .tv-current')).toBeVisible();
-    await expect(page.locator('.tv-table .tv-queue')).toBeVisible();
+    await expect(page.locator('.tv-table .tv-next')).toBeVisible();
     await expect(page.locator('.tv-standings tbody tr')).toHaveCount(height < 850 ? 10 : 12);
     expect(
       await page.locator('.tv-standings').evaluate((tile) => tile.clientHeight),

@@ -1,11 +1,13 @@
 import type { BadgeClaimInput, LeagueState, Score } from '../domain/types';
 import type { BadgeCommand } from './badgeCommands';
+import type { ShootoutCommand } from './shootoutCommands';
 import type { BookingCommand } from './bookingCommands';
 import type { CasualCommand } from './casualCommands';
 import type { SeasonLifecycleCommand } from './seasonCommands';
 import type { RebalancedEnrollmentCommand } from './rebalancedEnrollmentCommand';
 
 export type LeagueCommand =
+  | ShootoutCommand
   | BadgeCommand
   | SeasonLifecycleCommand
   | RebalancedEnrollmentCommand

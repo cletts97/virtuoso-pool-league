@@ -26,6 +26,14 @@ const badgeClaims = z
   .optional();
 export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({
+    type: z.literal('submitShootout'),
+    id,
+    elapsedCs: z.number().int().min(1).max(360000),
+    fouls: z.number().int().min(0).max(100),
+    playedOn: date,
+  }),
+  z.strictObject({ type: z.literal('voidShootout'), id, reason: text.min(3).max(300) }),
+  z.strictObject({
     type: z.literal('grantBadge'),
     playerId: id,
     badgeKey,
