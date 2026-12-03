@@ -116,6 +116,7 @@ export interface LeagueState {
   shootoutAttempts?: ShootoutAttempt[];
   shootoutLeaderboard?: ShootoutStanding[];
   shootoutEnabled?: boolean;
+  shootoutDoublesEnabled?: boolean;
   badgeAwards?: BadgeAward[];
   publicBadges?: PublicBadge[];
   badgesEnabled?: boolean;
@@ -157,6 +158,7 @@ export type BadgeKey =
 export interface ShootoutAttempt {
   id: ID;
   playerId: ID;
+  partnerId?: ID;
   /** Integer hundredths of a second; never rank rounded floating-point times. */
   elapsedCs: number;
   fouls: number;
@@ -168,6 +170,7 @@ export interface ShootoutAttempt {
 export interface ShootoutStanding {
   attemptId: ID;
   playerId: ID;
+  partnerId?: ID;
   elapsedCs: number;
   fouls: number;
   totalCs: number;

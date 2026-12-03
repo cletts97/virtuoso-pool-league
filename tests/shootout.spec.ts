@@ -1,6 +1,55 @@
 import { expect, test } from '@playwright/test';
 import type { LeagueState } from '../src/domain/types';
 
+test('doubles submission shows both names and badges and lets the partner withdraw', async ({
+  page,
+}) => {
+  await page.goto('/shootout');
+  await page.getByRole('button', { name: 'Submit time', exact: true }).click();
+  await page.getByLabel('Format', { exact: true }).selectOption('doubles');
+  await page.getByLabel('Doubles partner', { exact: true }).selectOption('colleague-01');
+  await page.getByLabel('Stopwatch time (seconds)').fill('39.12');
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit time', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const row = page.locator('.shootout-table tbody tr');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('39.12s');
+  await expect(row.locator('a')).toHaveCount(2);
+  const profileLinks = await row
+    .locator('a')
+    .evaluateAll((links) => links.map((a) => a.getAttribute('href')!));
+  for (const link of profileLinks) {
+    await page.goto(link);
+    await expect(page.locator('img[src="/badges/shootout_leader-v2.svg"]').first()).toBeVisible();
+  }
+  await page.goto('/display');
+  await expect(page.locator('.tv-shootout tbody tr')).toHaveCount(1);
+  await expect(page.locator('.tv-shootout tbody tr')).toContainText(' & ');
+  await page.goto('/shootout');
+  await page.getByLabel('Playing as').selectOption('colleague-01');
+  await expect(page.locator('.shootout-history')).toContainText('39.12s');
+  await page.getByRole('button', { name: 'Submit time', exact: true }).click();
+  await page.getByLabel('Format', { exact: true }).selectOption('doubles');
+  await page.getByLabel('Doubles partner', { exact: true }).selectOption('p01');
+  await page.getByLabel('Stopwatch time (seconds)').fill('40.12');
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit time', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('39.12s');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page
+    .locator('.shootout-attempt')
+    .filter({ hasText: '39.12s' })
+    .getByRole('button', { name: 'Withdraw', exact: true })
+    .click();
+  await page.getByLabel('Reason', { exact: true }).fill('Partner noticed a stopwatch error');
+  await page.getByRole('button', { name: 'Yes, withdraw' }).click();
+  await expect(row).toContainText('40.12s');
+  await page.reload();
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('40.12s');
+});
+
 test('shootout submission, penalties, shared leader badge and withdrawal work on mobile and desktop', async ({
   page,
 }, info) => {
@@ -23,9 +72,9 @@ test('shootout submission, penalties, shared leader badge and withdrawal work on
   await page.getByLabel('Stopwatch time (seconds)').fill('45.71');
   await page.getByRole('dialog').getByRole('button', { name: 'Submit time', exact: true }).click();
   await expect(page.locator('.shootout-table tbody tr td:first-child')).toHaveText(['1', '1']);
-  await expect(page.locator('.shootout-table img[src="/badges/shootout_leader-v2.svg"]')).toHaveCount(
-    2,
-  );
+  await expect(
+    page.locator('.shootout-table img[src="/badges/shootout_leader-v2.svg"]'),
+  ).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({
     path: `.tools/screenshots/${info.project.name}-shootout.png`,

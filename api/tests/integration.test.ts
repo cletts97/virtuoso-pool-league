@@ -158,6 +158,71 @@ describe.skipIf(process.env.RUN_DB_TESTS !== 'true')(
       await command({ type: 'voidShootout', id: slow, reason: 'Local test cleanup' });
       await command({ type: 'voidShootout', id: tied, reason: 'Local test cleanup' });
     });
+    it('persists unordered shootout pairs, protects shared history and awards both partners', async () => {
+      const first = crypto.randomUUID(),
+        slower = crypto.randomUUID();
+      const submitPair = (id: string, partnerId: string, elapsedCs: number, actor: User) =>
+        command(
+          { type: 'submitShootout', id, partnerId, elapsedCs, fouls: 0, playedOn: londonDate() },
+          actor,
+        );
+      const key = async () => {
+        const client = await pool.connect();
+        try {
+          return await stateFingerprint(client, true);
+        } finally {
+          client.release();
+        }
+      };
+      await submitPair(first, profiles[2], 3900, users[1]);
+      const fingerprint = await key();
+      await submitPair(slower, profiles[1], 4000, users[2]);
+      expect(await key()).toBe(fingerprint);
+      const published = await service.publicState();
+      const pairs = published.shootoutLeaderboard!.filter(
+        (r) => r.partnerId && [profiles[1], profiles[2]].includes(r.playerId),
+      );
+      expect(pairs).toHaveLength(1);
+      expect(pairs[0].totalCs).toBe(3900);
+      expect(
+        earnedBadges(published)
+          .filter((a) => a.badgeKey === 'shootout_leader')
+          .map((a) => a.playerId)
+          .sort(),
+      ).toEqual([profiles[1], profiles[2]].sort());
+      expect((await service.load(users[2])).shootoutAttempts?.some((a) => a.id === first)).toBe(
+        true,
+      );
+      expect((await service.load(users[3])).shootoutAttempts?.some((a) => a.id === first)).toBe(
+        false,
+      );
+      await expect(
+        command({ type: 'voidShootout', id: first, reason: 'Unrelated player' }, users[3]),
+      ).rejects.toThrow('Only');
+      await command(
+        { type: 'voidShootout', id: first, reason: 'PRIVATE_PARTNER_CORRECTION' },
+        users[2],
+      );
+      expect(await key()).not.toBe(fingerprint);
+      const updated = await service.publicState();
+      expect(updated.shootoutLeaderboard!.find((r) => r.attemptId === slower)?.totalCs).toBe(4000);
+      expect(JSON.stringify(updated)).not.toContain('PRIVATE_PARTNER_CORRECTION');
+      await expect(
+        pool.query(
+          'INSERT INTO public.shootout_attempts (player_id,partner_id,elapsed_cs,fouls,played_on,history) VALUES ($1,$1,3900,0,CURRENT_DATE,$2::jsonb)',
+          [
+            profiles[1],
+            JSON.stringify([
+              { action: 'submitted', actorId: profiles[1], at: new Date().toISOString() },
+            ]),
+          ],
+        ),
+      ).rejects.toThrow('shootout_distinct_players');
+      await command(
+        { type: 'voidShootout', id: slower, reason: 'Local doubles test cleanup' },
+        users[1],
+      );
+    });
     it('persists badge achievements, enforces review permissions and invalidates the public cache', async () => {
       let state = await command({
         type: 'createSeason',

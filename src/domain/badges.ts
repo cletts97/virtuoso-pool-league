@@ -1,5 +1,5 @@
 import { MILESTONE_BADGES, milestoneBadgeTargets } from './milestoneBadges';
-import { shootoutStandings } from './shootout';
+import { shootoutStandings, shootoutPlayerIds } from './shootout';
 import type { BadgeAward, BadgeKey, LeagueState, PublicBadge } from './types';
 import { validFixtureScore, winner } from './rules';
 import { validCasualScore } from './casual';
@@ -139,15 +139,18 @@ export function earnedBadges(state: LeagueState, playerId?: string): PublicBadge
       );
   const awards: PublicBadge[] = stored.filter((a) => a.badgeKey !== 'shootout_leader');
   if (state.shootoutEnabled !== false)
-    for (const r of shootoutStandings(state).filter(
-      (r) => r.position === 1 && (!playerId || r.playerId === playerId),
-    ))
-      awards.push({
-        id: 'shootout-leader/' + r.playerId,
-        playerId: r.playerId,
-        badgeKey: 'shootout_leader',
-        createdAt: r.createdAt,
-      });
+    for (const r of shootoutStandings(state).filter((r) => r.position === 1))
+      for (const id of shootoutPlayerIds(r))
+        if (
+          (!playerId || id === playerId) &&
+          !awards.some((a) => a.badgeKey === 'shootout_leader' && a.playerId === id)
+        )
+          awards.push({
+            id: 'shootout-leader/' + id,
+            playerId: id,
+            badgeKey: 'shootout_leader',
+            createdAt: r.createdAt,
+          });
   // One season award per person/type/season even when granted manually as well.
   const order = Object.keys(BADGES);
   return awards

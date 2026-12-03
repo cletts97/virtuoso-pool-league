@@ -67,6 +67,10 @@
 .shootout-table .participant strong {
   overflow-wrap: anywhere;
 }
+.shootout-table .participant {
+  width: auto;
+  min-width: 0;
+}
 .shootout-table .participant small {
   display: block;
   font-size: 11px;

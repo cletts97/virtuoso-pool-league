@@ -9,6 +9,8 @@ import {
   parseShootoutSeconds,
   shootoutStandings,
   shootoutTime,
+  shootoutPlayerIds,
+  shootoutEntryKey,
   SHOOTOUT_FOUL_CS,
   SHOOTOUT_RULES_URL,
 } from '../domain/shootout';
@@ -22,9 +24,11 @@ export function Shootout() {
   const [removing, setRemoving] = useState<ShootoutAttempt>();
   const [reason, setReason] = useState('');
   const history = (state.shootoutAttempts ?? [])
-    .filter((a) => user.role === 'admin' || a.playerId === user.id)
+    .filter((a) => user.role === 'admin' || shootoutPlayerIds(a).includes(user.id))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
   const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? 'Player';
+  const entryName = (entry: { playerId: string; partnerId?: string }) =>
+    shootoutPlayerIds(entry).map(name).join(' & ');
   return (
     <>
       <PageHeading
@@ -56,7 +60,7 @@ export function Shootout() {
       <div className="shootout-layout">
         <Section
           title="Fastest clearances"
-          subtitle="All-time personal bests · Final time includes penalties"
+          subtitle="Singles & doubles bests · Final time includes penalties"
           className="shootout-board"
         >
           <div className="shootout-record">
@@ -68,7 +72,7 @@ export function Shootout() {
                 {rows.length
                   ? rows
                       .filter((r) => r.position === 1)
-                      .map((r) => name(r.playerId))
+                      .map(entryName)
                       .join(' · ')
                   : 'Six reds. One stopwatch.'}
               </p>
@@ -81,26 +85,33 @@ export function Shootout() {
                 <thead>
                   <tr>
                     <th>Pos</th>
-                    <th>Player</th>
+                    <th>Player / pair</th>
                     <th>Final time</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr
-                      key={r.playerId}
-                      className={r.playerId === user.id ? 'shootout-self' : undefined}
+                      key={shootoutEntryKey(r)}
+                      className={
+                        shootoutPlayerIds(r).includes(user.id) ? 'shootout-self' : undefined
+                      }
                     >
                       <td>
                         {r.position === 1 ? <span className="shootout-first">1</span> : r.position}
                       </td>
                       <td>
-                        <Link className="participant" to={`/players/${r.playerId}`}>
+                        <div className="participant">
                           <Avatar id={r.playerId} />
                           <span>
                             <strong>
-                              {name(r.playerId)}
-                              {r.playerId === user.id ? ' (you)' : ''}
+                              {shootoutPlayerIds(r).map((id, index) => (
+                                <span key={id}>
+                                  {index > 0 ? ' & ' : ''}
+                                  <Link to={`/players/${id}`}>{name(id)}</Link>
+                                  {id === user.id ? ' (you)' : ''}
+                                </span>
+                              ))}
                             </strong>
                             <small>
                               {r.fouls
@@ -108,7 +119,7 @@ export function Shootout() {
                                 : 'Clean clearance'}
                             </small>
                           </span>
-                        </Link>
+                        </div>
                       </td>
                       <td>
                         <strong>{shootoutTime(r.totalCs)}</strong>
@@ -125,8 +136,8 @@ export function Shootout() {
             </Empty>
           )}
           <p className="panel-footnote">
-            Equal times share a place. The fastest player holds the leader badge; tied leaders share
-            it. Times are self-recorded.
+            Equal times share a place. The fastest player or pair holds the leader badge; both
+            partners and tied leaders receive it. Times are self-recorded.
           </p>
         </Section>
         <Section
@@ -158,8 +169,8 @@ export function Shootout() {
             </li>
           </ol>
           <p className="field-help">
-            Our leaderboard ranks individual timed attempts. The official guide also covers
-            head-to-head play.
+            Our leaderboard ranks singles and doubles timed attempts together, with one best per
+            player or pair. The official guide also covers head-to-head play.
           </p>
           <a className="text-link" href={SHOOTOUT_RULES_URL} target="_blank" rel="noreferrer">
             Read the full rules and foul guide ↗
@@ -180,7 +191,7 @@ export function Shootout() {
                   <div>
                     <strong>
                       {shootoutTime(a.elapsedCs + a.fouls * SHOOTOUT_FOUL_CS)}
-                      {user.role === 'admin' ? ` · ${name(a.playerId)}` : ''}
+                      {user.role === 'admin' || a.partnerId ? ` · ${entryName(a)}` : ''}
                     </strong>
                     <p>
                       {a.playedOn.split('-').reverse().join('/')} · Stopwatch{' '}
@@ -222,7 +233,7 @@ export function Shootout() {
           >
             <p className="muted">
               Remove {shootoutTime(removing.elapsedCs + removing.fouls * SHOOTOUT_FOUL_CS)} from{' '}
-              {name(removing.playerId)}’s records. Their next best time will count instead, and the
+              {entryName(removing)}’s records. Their next best time will count instead, and the
               leader badge will update.
             </p>
             <label>
@@ -255,7 +266,12 @@ export function Shootout() {
 }
 
 function SubmitTime({ onClose }: { onClose(): void }) {
-  const { run, busy } = useLeague();
+  const { state, run, busy } = useLeague();
+  const [format, setFormat] = useState('singles');
+  const [partnerId, setPartnerId] = useState('');
+  const partners = state.players
+    .filter((p) => p.id !== state.currentUserId && p.active && !p.deleted)
+    .sort((a, b) => a.name.localeCompare(b.name));
   const [seconds, setSeconds] = useState('');
   const [fouls, setFouls] = useState('0');
   const [playedOn, setPlayedOn] = useState(londonDate());
@@ -274,6 +290,7 @@ function SubmitTime({ onClose }: { onClose(): void }) {
     try {
       const elapsedCs = parseShootoutSeconds(seconds);
       if (!validFouls) throw new Error('Enter a whole-number foul count between 0 and 100.');
+      if (format === 'doubles' && !partnerId) throw new Error('Choose your doubles partner.');
       if (
         await run(
           {
@@ -282,6 +299,7 @@ function SubmitTime({ onClose }: { onClose(): void }) {
             elapsedCs,
             fouls: foulCount,
             playedOn,
+            ...(format === 'doubles' ? { partnerId } : {}),
           },
           'Your shootout time has been recorded.',
         )
@@ -298,6 +316,41 @@ function SubmitTime({ onClose }: { onClose(): void }) {
           Enter your completed clearance. Use the original stopwatch time before adding any foul
           penalties.
         </p>
+        <div className="form-stack">
+          <label htmlFor="shootout-format">Format</label>
+          <select id="shootout-format" value={format} onChange={(e) => setFormat(e.target.value)}>
+            <option value="singles">Singles</option>
+            <option
+              value="doubles"
+              disabled={state.shootoutDoublesEnabled === false || !partners.length}
+            >
+              Doubles
+            </option>
+          </select>
+        </div>
+        {state.shootoutDoublesEnabled === false && (
+          <p className="field-help">
+            Doubles submissions will be available after the database update.
+          </p>
+        )}
+        {format === 'doubles' && (
+          <div className="form-stack">
+            <label htmlFor="shootout-partner">Doubles partner</label>
+            <select
+              id="shootout-partner"
+              required
+              value={partnerId}
+              onChange={(e) => setPartnerId(e.target.value)}
+            >
+              <option value="">Choose your partner</option>
+              {partners.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <label>
           Stopwatch time (seconds)
           <input
@@ -349,8 +402,8 @@ function SubmitTime({ onClose }: { onClose(): void }) {
           </span>
         </output>
         <p className="field-help">
-          Your time appears immediately. A personal best can change the leaderboard and current
-          leader badge.
+          Your time appears immediately. A new best for you or your pair can change the leaderboard.
+          Both partners receive the badge when a doubles pair leads.
         </p>
         {error && (
           <p className="form-error" role="alert">

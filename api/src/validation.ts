@@ -32,6 +32,7 @@ export const commandSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('submitShootout'),
     id,
+    partnerId: id.optional(),
     elapsedCs: z.number().int().min(1).max(360000),
     fouls: z.number().int().min(0).max(100),
     playedOn: date,

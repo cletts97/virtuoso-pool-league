@@ -4,7 +4,14 @@ import { londonDate } from '../domain/bookings';
 import { validShootoutTime } from '../domain/shootout';
 
 export type ShootoutCommand =
-  | { type: 'submitShootout'; id: string; elapsedCs: number; fouls: number; playedOn: string }
+  | {
+      type: 'submitShootout';
+      id: string;
+      partnerId?: string;
+      elapsedCs: number;
+      fouls: number;
+      playedOn: string;
+    }
   | { type: 'voidShootout'; id: string; reason: string };
 export function executeShootoutCommand(source: LeagueState, command: ShootoutCommand): LeagueState {
   const state = structuredClone(source);
@@ -14,6 +21,14 @@ export function executeShootoutCommand(source: LeagueState, command: ShootoutCom
   const attempts = (state.shootoutAttempts ??= []);
   const at = new Date().toISOString();
   if (command.type === 'submitShootout') {
+    if (command.partnerId !== undefined) {
+      invariant(state.shootoutDoublesEnabled !== false, 'Doubles shootout is not available yet.');
+      invariant(command.partnerId !== actor.id, 'Choose a different player as your partner.');
+      invariant(
+        state.players.some((p) => p.id === command.partnerId && p.active && !p.deleted),
+        'Choose an active player as your partner.',
+      );
+    }
     invariant(
       !attempts.some((a) => a.id === command.id),
       'This attempt has already been recorded.',
@@ -27,6 +42,7 @@ export function executeShootoutCommand(source: LeagueState, command: ShootoutCom
     attempts.unshift({
       id: command.id,
       playerId: actor.id,
+      ...(command.partnerId ? { partnerId: command.partnerId } : {}),
       elapsedCs: command.elapsedCs,
       fouls: command.fouls,
       playedOn: command.playedOn,
@@ -38,8 +54,8 @@ export function executeShootoutCommand(source: LeagueState, command: ShootoutCom
     const attempt = attempts.find((a) => a.id === command.id);
     invariant(attempt?.status === 'recorded', 'This attempt is no longer on the leaderboard.');
     invariant(
-      actor.role === 'admin' || attempt.playerId === actor.id,
-      'Only the player or an administrator can remove this attempt.',
+      actor.role === 'admin' || attempt.playerId === actor.id || attempt.partnerId === actor.id,
+      'Only the players or an administrator can remove this attempt.',
     );
     invariant(
       command.reason.trim().length >= 3 && command.reason.trim().length <= 300,

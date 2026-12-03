@@ -218,7 +218,7 @@ export function Display() {
                 {data.shootout.rows
                   .slice(shootoutPage * shootoutSize, (shootoutPage + 1) * shootoutSize)
                   .map((r) => (
-                    <tr key={r.playerId}>
+                    <tr key={[r.playerId, r.partnerId].filter(Boolean).sort().join('/')}>
                       <td>{r.position}</td>
                       <td>
                         <div className="tv-player-with-badges">

@@ -140,7 +140,7 @@ Mock browser persistence retains the key `virtuoso-pool-league.v1` for compatibi
 
 ## Backend and deployment
 
-**6 Red Shootout** adds an all-time personal-best leaderboard and a shared, moving leader badge. See [SHOOTOUT.md](docs/SHOOTOUT.md) for rules, submission/withdrawal behavior, the required migration and TV cache details.
+**6 Red Shootout** supports singles and doubles bests in one all-time leaderboard, awarding both leading partners the moving leader badge. The doubles update requires `20261203000100_shootout_doubles.sql`. See [SHOOTOUT.md](docs/SHOOTOUT.md) for rules, submission/withdrawal behavior, migrations and TV cache details.
 
 The website is also installable on supported phones and desktop browsers. See [PWA.md](docs/PWA.md) for install locations, iPhone instructions, cache/privacy decisions, updates and focused production checks.
 

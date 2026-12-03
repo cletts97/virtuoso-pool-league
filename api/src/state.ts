@@ -1,5 +1,5 @@
 import { extendedBadgesAvailableSql } from './extendedBadges';
-import { shootoutPersonalBests } from './shootoutProjection';
+import { shootoutPersonalBests, shootoutDoublesAvailableSql } from './shootoutProjection';
 import { shootoutStandings } from '../../src/domain/shootout';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -78,15 +78,23 @@ export async function readState(
   const announcements = await rows<LeagueState['announcements'][number]>(
     `SELECT id,season_id AS "seasonId",title,body,created_at AS "createdAt" FROM public.announcements ${publicOnly ? "WHERE season_id IN (SELECT id FROM public.seasons WHERE status<>'draft')" : ''} ORDER BY created_at DESC,id`,
   );
-  const [{ enabled: casualResultsEnabled, badgesEnabled, shootoutEnabled, extendedBadgesEnabled }] =
-    await rows<{
-      enabled: boolean;
-      badgesEnabled: boolean;
-      extendedBadgesEnabled: boolean;
-      shootoutEnabled: boolean;
-    }>(
-      `SELECT to_regclass('public.casual_results') IS NOT NULL AS enabled, to_regclass('public.badge_awards') IS NOT NULL AS "badgesEnabled", to_regclass('public.shootout_attempts') IS NOT NULL AS "shootoutEnabled", ${extendedBadgesAvailableSql} AS "extendedBadgesEnabled"`,
-    );
+  const [
+    {
+      enabled: casualResultsEnabled,
+      badgesEnabled,
+      shootoutEnabled,
+      shootoutDoublesEnabled,
+      extendedBadgesEnabled,
+    },
+  ] = await rows<{
+    enabled: boolean;
+    badgesEnabled: boolean;
+    extendedBadgesEnabled: boolean;
+    shootoutEnabled: boolean;
+    shootoutDoublesEnabled: boolean;
+  }>(
+    `SELECT to_regclass('public.casual_results') IS NOT NULL AS enabled, to_regclass('public.badge_awards') IS NOT NULL AS "badgesEnabled", to_regclass('public.shootout_attempts') IS NOT NULL AS "shootoutEnabled", ${shootoutDoublesAvailableSql} AS "shootoutDoublesEnabled", ${extendedBadgesAvailableSql} AS "extendedBadgesEnabled"`,
+  );
   const casualResults = casualResultsEnabled
     ? await rows<NonNullable<LeagueState['casualResults']>[number]>(
         `SELECT id, array_remove(ARRAY[home_player_id,home_partner_id],NULL) AS "homePlayerIds",
@@ -115,12 +123,12 @@ export async function readState(
     ? publicOnly
       ? {
           shootoutLeaderboard: await rows<NonNullable<LeagueState['shootoutLeaderboard']>[number]>(
-            `SELECT id AS "attemptId",player_id AS "playerId",elapsed_cs AS "elapsedCs",fouls,total_cs AS "totalCs",played_on::text AS "playedOn",created_at AS "createdAt",rank() OVER (ORDER BY total_cs)::integer AS position FROM (${shootoutPersonalBests}) best ORDER BY total_cs,created_at,player_id`,
+            `SELECT id AS "attemptId",player_id AS "playerId",${shootoutDoublesEnabled ? 'partner_id AS "partnerId",' : ''}elapsed_cs AS "elapsedCs",fouls,total_cs AS "totalCs",played_on::text AS "playedOn",created_at AS "createdAt",rank() OVER (ORDER BY total_cs)::integer AS position FROM (${shootoutPersonalBests(shootoutDoublesEnabled)}) best ORDER BY total_cs,created_at,${shootoutDoublesEnabled ? 'least(player_id, coalesce(partner_id, player_id)), greatest(player_id, coalesce(partner_id, player_id))' : 'player_id'}`,
           ),
         }
       : {
           shootoutAttempts: await rows<NonNullable<LeagueState['shootoutAttempts']>[number]>(
-            'SELECT id,player_id AS "playerId",elapsed_cs AS "elapsedCs",fouls,played_on::text AS "playedOn",created_at AS "createdAt",status,history FROM public.shootout_attempts ORDER BY created_at DESC,id',
+            `SELECT id,player_id AS "playerId",${shootoutDoublesEnabled ? 'partner_id AS "partnerId",' : ''}elapsed_cs AS "elapsedCs",fouls,played_on::text AS "playedOn",created_at AS "createdAt",status,history FROM public.shootout_attempts ORDER BY created_at DESC,id`,
           ),
         }
     : {};
@@ -143,6 +151,7 @@ export async function readState(
       badgesEnabled,
       extendedBadgesEnabled,
       shootoutEnabled,
+      shootoutDoublesEnabled,
       ...shootout,
       ...(publicOnly ? { publicBadges: badgeRows } : { badgeAwards: badgeRows }),
       currentUserId: actorId,
@@ -161,7 +170,7 @@ export function privateSnapshot(state: LeagueState): LeagueState {
     ...state,
     shootoutLeaderboard: shootoutStandings(state),
     shootoutAttempts: (state.shootoutAttempts ?? []).filter(
-      (a) => actor.role === 'admin' || a.playerId === actor.id,
+      (a) => actor.role === 'admin' || a.playerId === actor.id || a.partnerId === actor.id,
     ),
     publicBadges: earnedBadges(state).map(publicBadgeSummary),
     badgeAwards: (state.badgeAwards ?? []).filter(

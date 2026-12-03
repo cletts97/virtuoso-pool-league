@@ -1,4 +1,4 @@
-import { shootoutStandings } from '../domain/shootout';
+import { shootoutStandings, shootoutPlayerIds } from '../domain/shootout';
 import type { LeagueState, Player } from '../domain/types';
 import { addDays, playedDate } from '../domain/rules';
 import { londonDate } from '../domain/bookings';
@@ -89,7 +89,7 @@ export function publicSnapshot(source: LeagueState, now = new Date()): LeagueSta
     }));
   const shootoutLeaderboard = shootoutStandings(source);
   const visiblePlayers = new Set([
-    ...shootoutLeaderboard.map((r) => r.playerId),
+    ...shootoutLeaderboard.flatMap(shootoutPlayerIds),
     ...recentResults(source, 6)
       .filter((r) => r.kind === 'casual')
       .flatMap((r) => [r.homeAvatarId, r.awayAvatarId]),
@@ -119,6 +119,7 @@ export function publicSnapshot(source: LeagueState, now = new Date()): LeagueSta
   return {
     version: 3,
     shootoutEnabled: source.shootoutEnabled,
+    shootoutDoublesEnabled: source.shootoutDoublesEnabled,
     shootoutLeaderboard,
     badgesEnabled: source.badgesEnabled,
     extendedBadgesEnabled: source.extendedBadgesEnabled,

@@ -26,7 +26,13 @@ export function validShootoutTime(elapsedCs: number, fouls: number) {
     fouls <= 100
   );
 }
-/** One personal best per player; equal adjusted times share a competition rank. */
+export function shootoutPlayerIds(entry: { playerId: string; partnerId?: string }): string[] {
+  return [entry.playerId, ...(entry.partnerId ? [entry.partnerId] : [])].sort();
+}
+export function shootoutEntryKey(entry: { playerId: string; partnerId?: string }): string {
+  return shootoutPlayerIds(entry).join('/');
+}
+/** One best per individual or unordered partnership; equal times share a rank. */
 export function shootoutStandings(state: LeagueState): ShootoutStanding[] {
   if (state.shootoutLeaderboard) return state.shootoutLeaderboard;
   const best = new Map<string, ShootoutStanding>();
@@ -35,6 +41,7 @@ export function shootoutStandings(state: LeagueState): ShootoutStanding[] {
     const row = {
       attemptId: a.id,
       playerId: a.playerId,
+      ...(a.partnerId ? { partnerId: a.partnerId } : {}),
       elapsedCs: a.elapsedCs,
       fouls: a.fouls,
       totalCs: a.elapsedCs + a.fouls * SHOOTOUT_FOUL_CS,
@@ -42,7 +49,8 @@ export function shootoutStandings(state: LeagueState): ShootoutStanding[] {
       createdAt: a.createdAt,
       position: 0,
     };
-    const old = best.get(a.playerId);
+    const key = shootoutEntryKey(a);
+    const old = best.get(key);
     if (
       !old ||
       row.totalCs < old.totalCs ||
@@ -50,13 +58,13 @@ export function shootoutStandings(state: LeagueState): ShootoutStanding[] {
         (row.createdAt < old.createdAt ||
           (row.createdAt === old.createdAt && row.attemptId < old.attemptId)))
     )
-      best.set(a.playerId, row);
+      best.set(key, row);
   }
   const rows = [...best.values()].sort(
     (a, b) =>
       a.totalCs - b.totalCs ||
       a.createdAt.localeCompare(b.createdAt) ||
-      a.playerId.localeCompare(b.playerId),
+      shootoutEntryKey(a).localeCompare(shootoutEntryKey(b)),
   );
   let rank = 0;
   return rows.map((row, index) => {

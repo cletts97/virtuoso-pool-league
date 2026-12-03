@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import type { LeagueState } from '../../src/domain/types';
 import { londonDate } from '../../src/domain/bookings';
 import { readState } from './state';
-import { shootoutPersonalBests } from './shootoutProjection';
+import { shootoutPersonalBests, shootoutDoublesAvailableSql } from './shootoutProjection';
 import { extendedBadgesAvailableSql } from './extendedBadges';
 import { publicBadgeFilter } from './badgeProjection';
 
@@ -34,9 +34,10 @@ export async function stateFingerprint(client: PoolClient, publicOnly: boolean):
     casual: boolean;
     badges: boolean;
     shootout: boolean;
+    shootoutDoubles: boolean;
     extendedBadges: boolean;
   }>(
-    `SELECT to_regclass('public.casual_results') IS NOT NULL AS casual, to_regclass('public.badge_awards') IS NOT NULL AS badges, to_regclass('public.shootout_attempts') IS NOT NULL AS shootout, ${extendedBadgesAvailableSql} AS "extendedBadges"`,
+    `SELECT to_regclass('public.casual_results') IS NOT NULL AS casual, to_regclass('public.badge_awards') IS NOT NULL AS badges, to_regclass('public.shootout_attempts') IS NOT NULL AS shootout, ${shootoutDoublesAvailableSql} AS "shootoutDoubles", ${extendedBadgesAvailableSql} AS "extendedBadges"`,
   );
   const tables = [
     ...sharedTables,
@@ -47,12 +48,12 @@ export async function stateFingerprint(client: PoolClient, publicOnly: boolean):
   ];
   const digests = tables.map(
     (table) => `(SELECT md5(coalesce(string_agg(h,'' ORDER BY h),''))
-    FROM (SELECT md5(${table === 'badge_awards' && publicOnly ? 'jsonb_build_array(t.id,t.player_id,t.badge_key,t.season_id,t.fixture_id,t.casual_result_id,t.created_at)::text' : 'to_jsonb(t)::text'}) AS h FROM ${table === 'shootout_attempts' && publicOnly ? `(${shootoutPersonalBests})` : `public.${table}`} t ${table === 'badge_awards' && publicOnly ? `WHERE ${publicBadgeFilter('t')}` : ''}) hashes)`,
+    FROM (SELECT md5(${table === 'badge_awards' && publicOnly ? 'jsonb_build_array(t.id,t.player_id,t.badge_key,t.season_id,t.fixture_id,t.casual_result_id,t.created_at)::text' : 'to_jsonb(t)::text'}) AS h FROM ${table === 'shootout_attempts' && publicOnly ? `(${shootoutPersonalBests(!!optional.shootoutDoubles)})` : `public.${table}`} t ${table === 'badge_awards' && publicOnly ? `WHERE ${publicBadgeFilter('t')}` : ''}) hashes)`,
   );
   const {
     rows: [row],
   } = await client.query<{ fingerprint: string }>(
-    `SELECT md5(concat_ws('|',${[...digests, optional.extendedBadges ? "'achievements-v2'" : "'achievements-v1'"].join(',')})) AS fingerprint`,
+    `SELECT md5(concat_ws('|',${[...digests, optional.extendedBadges ? "'achievements-v2'" : "'achievements-v1'", optional.shootoutDoubles ? "'shootout-v2'" : "'shootout-v1'"].join(',')})) AS fingerprint`,
   );
   return row.fingerprint;
 }

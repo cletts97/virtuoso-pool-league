@@ -4,11 +4,96 @@ import { executeCommand } from '../data/commands';
 import { publicSnapshot } from '../data/publicSnapshot';
 import { displaySnapshot } from '../data/display';
 import { earnedBadges } from './badges';
+import { privateSnapshot } from '../../api/src/state';
 import { parseShootoutSeconds, shootoutStandings, shootoutTime } from './shootout';
 
 const submit = (state: ReturnType<typeof createSeed>, id: string, elapsedCs: number, fouls = 0) =>
   executeCommand(state, { type: 'submitShootout', id, elapsedCs, fouls, playedOn: '2026-10-20' });
 describe('six-red shootout', () => {
+  it('keeps singles and unordered pair bests and awards both leading partners once', () => {
+    let state = submit(createSeed(), 'single', 5000);
+    const pair = (id: string, partnerId: string, elapsedCs: number) => {
+      state = executeCommand(state, {
+        type: 'submitShootout',
+        id,
+        partnerId,
+        elapsedCs,
+        fouls: 0,
+        playedOn: '2026-10-20',
+      });
+    };
+    pair('pair-best', 'p02', 4500);
+    state.currentUserId = 'p02';
+    pair('reverse-slower', 'p01', 4600);
+    pair('other-pair', 'p03', 4700);
+    expect(shootoutStandings(state).map((r) => [r.attemptId, r.position])).toEqual([
+      ['pair-best', 1],
+      ['other-pair', 2],
+      ['single', 3],
+    ]);
+    const leaders = (snapshot = state) =>
+      earnedBadges(snapshot)
+        .filter((a) => a.badgeKey === 'shootout_leader')
+        .map((a) => a.playerId)
+        .sort();
+    expect(leaders()).toEqual(['p01', 'p02']);
+    expect(earnedBadges(state, 'p02').filter((a) => a.badgeKey === 'shootout_leader')).toHaveLength(
+      1,
+    );
+    expect(privateSnapshot(state).shootoutAttempts?.map((a) => a.id)).toContain('pair-best');
+    state.currentUserId = 'p04';
+    expect(privateSnapshot(state).shootoutAttempts).toEqual([]);
+    const published = publicSnapshot(state);
+    expect(leaders(published)).toEqual(['p01', 'p02']);
+    expect(published.shootoutAttempts).toBeUndefined();
+    expect(displaySnapshot(published).shootout?.rows[0].name).toBe(
+      `${state.players[0].name} & ${state.players[1].name}`,
+    );
+    state.currentUserId = 'p02';
+    state = executeCommand(state, {
+      type: 'voidShootout',
+      id: 'pair-best',
+      reason: 'Partner corrected stopwatch',
+    });
+    expect(shootoutStandings(state)[0].attemptId).toBe('reverse-slower');
+    expect(state.shootoutAttempts?.find((a) => a.id === 'pair-best')?.history.at(-1)?.actorId).toBe(
+      'p02',
+    );
+    state = submit(state, 'tied-single', 4600);
+    expect(leaders()).toEqual(['p01', 'p02']);
+    state.currentUserId = 'p03';
+    state = submit(state, 'new-leader', 4400);
+    expect(leaders()).toEqual(['p03']);
+    state = executeCommand(state, { type: 'voidShootout', id: 'new-leader', reason: 'Wrong time' });
+    expect(leaders()).toEqual(['p01', 'p02']);
+  });
+  it('validates partner identity and migration availability server-side', () => {
+    const state = createSeed();
+    const command = {
+      type: 'submitShootout' as const,
+      id: 'pair',
+      elapsedCs: 4500,
+      fouls: 0,
+      playedOn: '2026-10-20',
+    };
+    for (const partnerId of ['p01', 'missing', ''])
+      expect(() => executeCommand(state, { ...command, partnerId })).toThrow();
+    state.players[1].active = false;
+    expect(() => executeCommand(state, { ...command, partnerId: 'p02' })).toThrow('active player');
+    state.players[1].active = true;
+    state.players[1].deleted = true;
+    expect(() => executeCommand(state, { ...command, partnerId: 'p02' })).toThrow('active player');
+    state.players[1].deleted = false;
+    state.shootoutDoublesEnabled = false;
+    expect(() => executeCommand(state, { ...command, partnerId: 'p02' })).toThrow('not available');
+    expect(() => executeCommand(state, command)).not.toThrow();
+    state.shootoutDoublesEnabled = true;
+    const pair = executeCommand(state, { ...command, partnerId: 'p02' });
+    pair.currentUserId = 'p03';
+    expect(() =>
+      executeCommand(pair, { type: 'voidShootout', id: 'pair', reason: 'Unrelated player' }),
+    ).toThrow('Only');
+  });
   it('stores hundredths exactly and rejects incomplete, non-finite or over-precise times', () => {
     expect(parseShootoutSeconds('45.71')).toBe(4571);
     expect(shootoutTime(4571)).toBe('45.71s');

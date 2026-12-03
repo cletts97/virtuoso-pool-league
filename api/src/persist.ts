@@ -71,6 +71,7 @@ export async function persistChanges(
       await upsert('shootout_attempts', {
         id: a.id,
         player_id: a.playerId,
+        ...(next.shootoutDoublesEnabled !== false ? { partner_id: a.partnerId } : {}),
         elapsed_cs: a.elapsedCs,
         fouls: a.fouls,
         played_on: a.playedOn,
